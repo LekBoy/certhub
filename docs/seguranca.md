@@ -105,3 +105,22 @@ A gestão normal faz-se toda no InfraHub. Para emergências há comandos no serv
 - O formulário de login do Django está desativado: o login é sempre o do InfraHub, com MFA.
 - Auditoria: `django_admin_access` (o 1.º acesso de cada sessão), `django_admin_change` (cada pedido que altera dados) e
   `django_admin_denied` (utilizador sem permissão que tentou entrar).
+
+## 6. Limites da API, verificação de configuração e dependências
+
+**Limites da API de assinatura (`POST /api/sign/`):**
+- **Tokens inválidos:** 20 em 15 minutos do mesmo IP bloqueiam esse IP na API durante 15 minutos (resposta 429, `Retry-After`).
+  Enquanto bloqueado, nem um token válido desse IP é aceite. Fica `api_ip_blocked` na Auditoria (uma vez).
+- **Pedidos por utilizador:** 60 por minuto (resposta 429). Um pipeline normal está muito abaixo disto; se precisar de mais,
+  `INFRAHUB_API_RATE_PER_MIN` no `.env`. Fica `api_rate_limited` na Auditoria (no máximo uma vez por minuto).
+- A assinatura pela página web não tem este limite.
+
+**Verificar a configuração do servidor:** `python manage.py check_security` mostra OK / AVISO / ERRO (debug, chave secreta,
+hosts, cookies e HTTPS, HSTS, base de dados, Django admin, chave de cifra, `web.config`, MFA, superadministradores sem MFA…) e
+sai com erro se houver ERRO. Corra-o depois de cada atualização e quando mudar o `.env`.
+
+**Vulnerabilidades nas bibliotecas:** `.\scripts\windows\Audit-Dependencies.ps1` (em `C:\certhub`, precisa de internet).
+Usa o `pip-audit` num ambiente à parte e só lê o ambiente do InfraHub. Corra-o de tempos a tempos (ex.: todos os meses) e
+sempre que houver notícia de uma falha grave numa biblioteca. Ao escrever isto, o `pip-audit` sobre o `requirements-prod.txt`
+não encontrou vulnerabilidades conhecidas.
+**Ainda por fazer (decisão sua):** cabeçalhos de segurança (CSP, etc.).

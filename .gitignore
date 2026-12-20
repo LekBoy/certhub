@@ -11,3 +11,4 @@ node_modules/
 venv/
 logs/
 web.config
+.audit-venv/

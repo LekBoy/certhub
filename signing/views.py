@@ -5,6 +5,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from portal import ratelimit
 from portal.audit import record_event
 from portal.clientip import client_ip
 
@@ -62,15 +63,32 @@ def _token_user(request):
     return token.user
 
 
+def _too_many(message, wait):
+    resp = JsonResponse({"error": message}, status=429)
+    resp["Retry-After"] = str(wait)
+    return resp
+
+
 @csrf_exempt
 @require_POST
 def sign_api(request):
     """curl -H "Authorization: Bearer <token>" -F file=@Foo.dll [-F certificate=<id>] -o Foo.signed.dll URL"""
+    ip = client_ip(request)
+    if ratelimit.ip_blocked(ip):  # demasiados tokens inválidos deste IP: nem se olha para o token
+        return _too_many("Demasiadas tentativas com token inválido. Tente novamente dentro de alguns minutos.", 900)
     user = _token_user(request)
     if user is None:
-        record_event(None, "api_auth_failed", "API", "token inválido, expirado ou sem permissão", client_ip(request),
-                     module="certhub")
+        record_event(None, "api_auth_failed", "API", "token inválido, expirado ou sem permissão", ip, module="certhub")
+        if ratelimit.register_auth_failure(ip):
+            record_event(None, "api_ip_blocked", ip or "", f"{ratelimit.FAIL_MAX} tokens inválidos em 15 minutos", ip,
+                         module="certhub")
         return JsonResponse({"error": "Token inválido, expirado ou sem permissão."}, status=401)
+    allowed, wait = ratelimit.allow_request(user.pk)
+    if not allowed:
+        if ratelimit.first_limit_hit(user.pk):
+            record_event(user, "api_rate_limited", user.username, f"mais de {ratelimit.REQ_MAX} pedidos por minuto", ip,
+                         module="certhub")
+        return _too_many(f"Limite de {ratelimit.REQ_MAX} pedidos por minuto excedido.", wait)
     uploaded = request.FILES.get("file")
     if not uploaded:
         return JsonResponse({"error": "Campo multipart 'file' em falta."}, status=400)

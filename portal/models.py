@@ -180,3 +180,13 @@ class SecuritySettings(models.Model):
     @classmethod
     def load(cls) -> "SecuritySettings":
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class RateEvent(models.Model):
+    """Eventos para limitar pedidos (ex.: «apifail:<ip>», «apireq:<id do utilizador>»). Apagam-se ao fim de 1 hora."""
+
+    key = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["key", "created_at"])]

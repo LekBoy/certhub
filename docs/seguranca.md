@@ -44,3 +44,17 @@ reduz isto (a partir de um IP só se bloqueiam algumas contas por 15 minutos), m
 
 **Emergência (o único administrador ficou bloqueado)** — no servidor, com o ambiente virtual:
 `python manage.py unlock_user NOME`
+
+## 3. Palavras-passe e sessão
+
+- **Palavras-passe:** mínimo de **12 caracteres**; recusa as mais comuns, as só com números e as parecidas com o nome
+  de utilizador ou o e-mail. As palavras-passe temporárias geradas pelo administrador têm 16 caracteres, são mostradas
+  uma só vez e têm de ser trocadas no primeiro acesso. A regra aplica-se ao alterar a palavra-passe; as que já existem
+  só são verificadas quando forem trocadas.
+- **Sessão:** termina após **30 minutos sem atividade** e, mesmo com atividade, ao fim de **12 horas** desde o login
+  (`session_expired` na Auditoria). Depois disso a pessoa volta ao login com o aviso «A sessão expirou». Pode mudar os
+  valores no `.env`: `INFRAHUB_SESSION_IDLE_MINUTES` e `INFRAHUB_SESSION_MAX_HOURS`.
+- **Cookie de sessão:** `HttpOnly`, `SameSite=Lax` e, atrás de HTTPS, `Secure`.
+- Ao **alterar a palavra-passe**, as outras sessões dessa conta terminam (a atual mantém-se). Quando o administrador
+  **repõe a palavra-passe**, todas as sessões dessa conta terminam.
+- A API (tokens) não usa sessões; tem as suas próprias datas de expiração.

@@ -23,6 +23,7 @@
       <p class="mt-1 text-sm text-slate-500">Inicie sessão com a sua conta.</p>
       <form method="post" class="mt-8 space-y-5">
         {% csrf_token %}
+        {% if expired and not form.errors %}<div class="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800 ring-1 ring-inset ring-brand-200">A sessão expirou. Entre novamente.</div>{% endif %}
         {% if ip_blocked %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">Demasiadas tentativas falhadas a partir deste computador. Tente novamente dentro de alguns minutos.</div>
         {% elif form.errors %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">Utilizador ou palavra-passe incorretos, ou conta bloqueada. Se precisar, peça a um administrador.</div>{% endif %}
         <div><label class="label" for="id_username">Utilizador</label>

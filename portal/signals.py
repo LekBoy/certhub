@@ -1,5 +1,6 @@
 """Registo de logins na auditoria (para o SIEM): sucesso, falha e fim de sessão. Nunca guarda palavras-passe."""
 import re
+import time
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
@@ -8,6 +9,7 @@ from django.dispatch import receiver
 from . import lockout
 from .audit import ADMIN_MODULE
 from .clientip import client_ip
+from .middleware import SESSION_LOGIN_KEY
 from .models import AuditEvent
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -23,6 +25,8 @@ def _log(user, action, target, request, detail=""):
 @receiver(user_logged_in)
 def on_login(sender, request, user, **kwargs):
     lockout.reset_failures(user)
+    if request is not None and hasattr(request, "session"):
+        request.session[SESSION_LOGIN_KEY] = time.time()
     _log(user, "login_success", user.username, request)
 
 

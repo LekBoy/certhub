@@ -2,7 +2,38 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
 
+import time
+from urllib.parse import urlencode
+
+from django.conf import settings
+from django.contrib.auth import logout
+
 from . import modules
+from .audit import audit
+
+SESSION_LOGIN_KEY = "login_at"
+
+
+class SessionLimitMiddleware:
+    """Duração máxima da sessão desde o login (a inatividade trata-a o próprio cookie de sessão).
+    Sessões anteriores a esta regra (sem marca de login) recebem a marca no primeiro pedido."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            now = time.time()
+            started = request.session.get(SESSION_LOGIN_KEY)
+            if started is None:
+                request.session[SESSION_LOGIN_KEY] = now
+            elif now - started > settings.SESSION_MAX_HOURS * 3600:
+                audit(request, "session_expired", user.username, f"duração máxima de {settings.SESSION_MAX_HOURS} h")
+                logout(request)
+                query = urlencode({"next": request.get_full_path(), "expired": 1})
+                return redirect(f"{settings.LOGIN_URL}?{query}")
+        return self.get_response(request)
 
 
 class ForcePasswordChangeMiddleware:

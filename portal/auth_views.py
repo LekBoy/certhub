@@ -18,6 +18,11 @@ class InfraLoginView(LoginView):
     form_class = InfraAuthenticationForm
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["expired"] = self.request.GET.get("expired") == "1"
+        return ctx
+
     def post(self, request, *args, **kwargs):
         if lockout.ip_blocked(client_ip(request)):
             ctx = self.get_context_data(form=self.get_form_class()(request), ip_blocked=True)

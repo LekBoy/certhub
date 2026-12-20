@@ -41,7 +41,7 @@ LOCKOUT_MSG = "Operação cancelada: ficaria sem nenhum utilizador ativo capaz d
 
 
 def _temp_password(user) -> str:
-    raw = secrets.token_urlsafe(9)
+    raw = secrets.token_urlsafe(12)
     user.set_password(raw)
     user.save(update_fields=["password"])
     profile = UserProfile.for_user(user)

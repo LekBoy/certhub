@@ -58,16 +58,28 @@ Com **a mesma conta do Application Pool** (a loja de certificados é por utiliza
 Ver `docs/digicert-keylocker.md`.
 
 ## 6. Atualizar para uma nova versão
-O `.env` e o `web.config` são locais da máquina e não são alterados pelo `git pull`.
-```powershell
-cd C:\infrahub
-git pull
-venv\Scripts\pip install -r requirements-prod.txt
-venv\Scripts\python manage.py migrate
-venv\Scripts\python manage.py collectstatic --noinput
-iisreset
+
+No Git Bash, **como Administrador**, na pasta da aplicação:
+
+```bash
+bash update.sh --dry-run     # mostra o que vem aí, sem alterar nada
+bash update.sh               # atualiza
 ```
-Antes de migrar, faça cópia da base: `pg_dump -U infrahub -h localhost infrahub > backup.sql`.
+
+O script: confirma que está no branch `production` e sem alterações locais, **faz a cópia de segurança** (base de dados,
+`.env` e `web.config`, em `..\infrahub-backups\AAAAMMDD-HHMMSS`, guardando as 14 mais recentes), traz o código só
+se for um avanço simples (`--ff-only`), instala as dependências, corre `check`, `migrate` e `collectstatic`, e recicla
+o application pool do IIS. Avisa se o `web.config.example` mudou ou se há variáveis novas no `.env.production.example`
+que faltem no seu `.env`. Fica registado em `logs\update.log`.
+
+Opções e variáveis: `--force` (repete os passos mesmo sem código novo), `--no-restart`, `--branch=...`;
+`APP_POOL` (por defeito `InfraHub`), `INFRAHUB_URL=https://.../login/` (testa o site no fim), `BACKUP_DIR`, `KEEP_BACKUPS`.
+
+**Se falhar a meio**, o script **não desfaz nada sozinho** e diz o que fazer: voltar ao código anterior com
+`git reset --hard <commit anterior>` e reiniciar o site. Se a `migrate` já tinha corrido, restaure também a base:
+`pg_restore -c -d infrahub infrahub.dump` (com o `pg_restore` do PostgreSQL), a partir da cópia.
+
+Na primeira vez, o `update.sh` só existe depois de um `git pull` normal; a partir daí use o script.
 
 ## Verificação
 `venv\Scripts\python manage.py check --deploy` (os avisos de HSTS preload/subdomínios são opcionais).

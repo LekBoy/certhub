@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import reverse
 
 from . import modules, presentation
@@ -18,7 +19,7 @@ ADMIN_PREFIX = "/manage/"  # a Administração é um «mundo» próprio, como um
 def admin_items(user) -> list[dict]:
     items = [{"label": label, "url": reverse(url_name), "icon": ICONS[icon], "active": False}
              for label, url_name, icon, perm in PLATFORM_ADMIN_NAV if user.has_perm(perm)]
-    if user.is_superuser:
+    if user.is_superuser and settings.DJANGO_ADMIN_ENABLED:
         items.append({"label": "Admin técnico", "url": reverse("admin:index"), "icon": ICONS["cog"], "active": False})
     return items
 

@@ -89,3 +89,19 @@ recuperação** (só são mostrados uma vez; cada um serve uma só vez). A parti
 - A API (tokens) não usa MFA.
 - Se alterar a `DJANGO_SECRET_KEY` (e não houver `INFRAHUB_FILE_KEY`), os segredos MFA deixam de poder ser lidos. Defina
   `INFRAHUB_FILE_KEY` antes de rodar a `DJANGO_SECRET_KEY`.
+
+## 5. Django admin («Admin técnico»)
+
+**Desligado por defeito:** `/admin/` devolve 404, como se não existisse, e o item «Admin técnico» não aparece no menu.
+A gestão normal faz-se toda no InfraHub. Para emergências há comandos no servidor, sem precisar do admin:
+`python manage.py unlock_user NOME`, `reset_mfa NOME`, `changepassword NOME` e `createsuperuser`.
+
+**Ligar só em emergência** (só quem tem acesso ao servidor o pode fazer; ninguém consegue pela aplicação):
+1. No `.env`: `INFRAHUB_ENABLE_DJANGO_ADMIN=1` e reiniciar o pool.
+2. Fazer o que for preciso e **voltar a apagar a linha** e reiniciar o pool.
+
+**Enquanto estiver ligado:**
+- Só entram **superadministradores com MFA ativo** (sem MFA são levados a configurá-lo). Os outros recebem 403.
+- O formulário de login do Django está desativado: o login é sempre o do InfraHub, com MFA.
+- Auditoria: `django_admin_access` (o 1.º acesso de cada sessão), `django_admin_change` (cada pedido que altera dados) e
+  `django_admin_denied` (utilizador sem permissão que tentou entrar).

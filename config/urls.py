@@ -16,6 +16,7 @@ Including another URLconf
 from signing import views as signing_views
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
 from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
@@ -38,10 +39,11 @@ def admin_login(request):
 
 
 urlpatterns = [
-    path('admin/login/', admin_login),
-    path('admin/', admin.site.urls),
     path('api/sign/', signing_views.sign_api, name='api_sign'),  # contrato estável para os pipelines
     path('certhub/', include('signing.urls')),
     path('certhub/inventory/', include('inventory.urls')),
     path('', include('portal.urls')),
 ]
+
+if settings.DJANGO_ADMIN_ENABLED:  # desligado por defeito: sem estas rotas, /admin/ é um 404 normal
+    urlpatterns = [path('admin/login/', admin_login), path('admin/', admin.site.urls)] + urlpatterns

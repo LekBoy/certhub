@@ -172,13 +172,6 @@ class LoginWithMfaTests(MfaBase):
         r = self.client.post("/login/mfa/", {"code": "000000"}, REMOTE_ADDR="10.8.8.8")
         self.assertEqual(r.status_code, 429)
 
-    def test_django_admin_login_form_is_bypass_proof(self):
-        r = self.client.get("/admin/login/?next=/admin/")
-        self.assertRedirects(r, "/login/?next=%2Fadmin%2F", fetch_redirect_response=False)
-        r = self.client.post("/admin/login/", {"username": "ana", "password": GOOD})
-        self.assertEqual(r.status_code, 302)
-        self.assertNotIn("_auth_user_id", self.client.session)
-
 
 class SetupTests(MfaBase):
     def setUp(self):

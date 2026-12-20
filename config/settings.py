@@ -63,6 +63,7 @@ MIDDLEWARE = [
     'portal.middleware.SessionLimitMiddleware',
     'portal.middleware.ForcePasswordChangeMiddleware',
     'portal.middleware.MFARequiredMiddleware',
+    'portal.middleware.DjangoAdminGuardMiddleware',
     'portal.middleware.ModuleAccessMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -202,6 +203,9 @@ SIGN_VERIFY = os.environ.get("SIGN_VERIFY", "1") == "1"
 SIGN_TIMEOUT_SECONDS = 120
 SIGN_MAX_UPLOAD_MB = int(os.environ.get("SIGN_MAX_UPLOAD_MB", "100"))
 SIGN_ALLOWED_EXTENSIONS = {".dll", ".exe", ".msi", ".cab", ".nupkg", ".msix", ".appx", ".sys", ".ocx", ".ps1"}
+
+# Django admin («Admin técnico»): desligado por defeito (/admin/ devolve 404). Ligar só em emergência, no .env do servidor.
+DJANGO_ADMIN_ENABLED = os.environ.get("INFRAHUB_ENABLE_DJANGO_ADMIN", "0") == "1"
 
 # Sessão: expira após 30 min sem atividade (renova a cada pedido) e dura no máximo 12 h desde o login.
 SESSION_IDLE_MINUTES = int(os.environ.get("INFRAHUB_SESSION_IDLE_MINUTES", "30"))

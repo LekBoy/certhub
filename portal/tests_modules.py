@@ -197,7 +197,8 @@ class ModulesPageTests(TestCase):
         for user in (root, pedro):
             self.client.force_login(user)
             self.assertEqual(self.client.get("/certhub/history/").status_code, 403)
-            self.assertEqual(self.client.get("/").context["nav_sections"], [])
+            sections = [s["module"].key for s in self.client.get("/").context["nav_sections"]]
+            self.assertNotIn("certhub", sections)  # pode haver outros módulos ligados
         t = SigningToken(user=pedro, name="ci")
         raw = t.set_new_token()
         t.save()
@@ -215,7 +216,9 @@ class ModulesPageTests(TestCase):
 
     def test_disabled_module_is_hidden_from_open_button(self):
         self.client.post("/manage/modules/certhub/toggle/")
-        self.assertNotContains(self.client.get("/manage/modules/"), "Abrir módulo")
+        html = self.client.get("/manage/modules/").content.decode()
+        outros_ligados = sum(1 for m in modules.all_modules() if m.key != "certhub" and modules.is_enabled(m))
+        self.assertEqual(html.count("Abrir módulo"), outros_ligados)  # o CertHub desligado não tem o botão
 
 
 class GroupFormTests(TestCase):
@@ -340,3 +343,26 @@ class GroupListTests(TestCase):
         by_member = self.client.get("/manage/groups/?q=zeca").context["rows"]
         self.assertEqual([r["group"].name for r in by_member], ["Auditores"])
         self.assertEqual(self.client.get("/manage/groups/?q=zzz").context["rows"], [])
+
+
+class NewModulePermissionsTests(TestCase):
+    """Primeira instalação com um módulo cujas permissões vivem noutra app: as permissões dessa app têm de ser
+    criadas antes de montar o grupo Administradores (senão a `migrate` rebenta com Permission.DoesNotExist)."""
+
+    def test_first_install_with_a_module_from_another_app(self):
+        from portal.modules import Module
+
+        extra = Module(key="teste_x", name="X", description="", icon="archive", url_prefix="/x/", home_url_name="x",
+                       access_perm="sessions.add_session",
+                       permission_groups=[("X", [("sessions.view_session", "Ver X", "")])])
+        modules.register(extra)
+        try:
+            Group.objects.filter(name="Administradores").delete()           # como numa base nova
+            Permission.objects.filter(content_type__app_label="sessions").delete()  # ainda não criadas
+            ensure_default_groups()                                          # não pode rebentar
+            admins = Group.objects.get(name="Administradores")
+            self.assertTrue(admins.permissions.filter(content_type__app_label="sessions", codename="view_session").exists())
+        finally:
+            modules._REGISTRY.pop("teste_x", None)
+            for code in extra.all_codes:
+                modules._BY_PERMISSION.pop(code, None)

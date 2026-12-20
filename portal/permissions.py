@@ -25,6 +25,11 @@ def all_permission_codes() -> list[str]:
     return PLATFORM_PERMISSIONS + [c for m in modules.all_modules() for c in m.all_codes]
 
 
+def permission_app_labels() -> set[str]:
+    """Apps cujas permissões têm de existir antes de montar os grupos: as fixas e as de cada módulo registado."""
+    return {"signing", "portal", "inventory"} | {code.split(".")[0] for code in all_permission_codes()}
+
+
 def default_groups() -> dict[str, list[str]]:
     certhub = modules.get("certhub")
     return {
@@ -59,7 +64,7 @@ def ensure_default_groups(sender=None, **kwargs):
 
     from signing.models import SiteSettings
 
-    for label in ("signing", "portal", "inventory"):
+    for label in sorted(permission_app_labels()):
         create_permissions(apps.get_app_config(label), verbosity=0)
     _sync_permission_names()
 

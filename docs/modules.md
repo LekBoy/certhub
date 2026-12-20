@@ -17,35 +17,54 @@ As permissões da plataforma (utilizadores, grupos, módulos, auditoria) não de
 
 ## Criar um módulo novo
 
-1. Crie uma app Django com os modelos e as vistas do módulo, e monte as URLs sob um prefixo próprio (ex.: `path("servidores/", include(...))` em `config/urls.py`).
-2. Declare as permissões do módulo nos `Meta.permissions` de um dos seus modelos (ou no `PortalPermissions`), incluindo
-   uma de **acesso** (ex.: `access_servidores`).
-3. Registe o módulo, por exemplo num `servidores_module.py`:
+Lista de verificação. Cada ponto foi confirmado ao acrescentar um módulo de teste ao projeto.
+
+1. **App Django** com os modelos e as vistas do módulo, e as URLs sob um prefixo próprio:
+   acrescente-a a `INSTALLED_APPS` e a `path("servidores/", include("servidores.urls"))` em `config/urls.py`.
+2. **Permissões** nos `Meta.permissions` de um modelo da app (ou no `PortalPermissions`), incluindo uma de **acesso**
+   (ex.: `servidores.access_servidores`). As permissões da app são criadas sozinhas na `migrate`, mesmo que a app
+   não seja uma das fixas (`portal.permissions.permission_app_labels`).
+3. **Registo do módulo**, por exemplo em `servidores/module.py`, chamado no `ready()` da app:
 
    ```python
    from portal import modules
    from portal.modules import Module, NavItem
 
-   modules.register(Module(
+   SERVIDORES = Module(
        key="servidores", name="Servidores", description="Inventário de servidores.", icon="archive",
        url_prefix="/servidores/", home_url_name="servidores:list",
-       access_perm="portal.access_servidores",
-       nav=[NavItem("Lista", "servidores:list", "archive", "servidores.view_server"),
-            NavItem("Definições", "servidores:settings", "cog", "servidores.manage_server")],
+       access_perm="servidores.access_servidores",
+       nav=[NavItem("Lista", "servidores:list", "archive", "servidores.view_server")],
        permission_groups=[("Servidores", [
            ("servidores.view_server", "Ver servidores", "Lista e detalhe."),
            ("servidores.manage_server", "Gerir servidores", "Criar, editar e apagar."),
        ])],
-       dashboard=lambda request: {...},                 # opcional: dados do bloco no Painel
-       dashboard_template="servidores/widget.html",     # opcional
-   ))
-   ```
-   e chame o `register(...)` no `ready()` da app.
-4. Corra `makemigrations` e `migrate`. O módulo passa a aparecer:
-   - no **menu** (secção própria, só para quem tem acesso e só com os itens permitidos);
-   - na **matriz de permissões** dos grupos (um cartão por módulo, com o seu «Acesso ao módulo»);
-   - na página **Módulos** (ligar/desligar, utilizadores e grupos com acesso);
-   - no **Painel**, se tiver `dashboard`.
-5. Escreva os testes: acesso, 403 sem acesso, módulo desligado.
+       dashboard=None,              # opcional: request -> dict com os dados do bloco no Painel
+       dashboard_template=None,     # opcional: ex.: "servidores/widget.html"
+       expiry_items=None,           # opcional: () -> [ExpiryItem] para os avisos por e-mail
+   )
 
-Ícones disponíveis para o menu: ver `portal/icons.py` (acrescente os que precisar).
+   def register_all():
+       modules.register(SERVIDORES)
+   ```
+4. **`makemigrations` e `migrate`.** O módulo passa a aparecer no menu (secção própria, só para quem tem acesso),
+   na matriz de permissões dos grupos (um cartão por módulo, com o «Acesso ao módulo»), na página **Módulos**
+   (ligar e desligar) e, se tiver `dashboard`, no Painel. O grupo **Administradores** recebe as permissões do módulo;
+   os grupos Assinantes e Auditores são só do CertHub.
+5. **Ícones:** os do menu estão em `portal/icons.py`; acrescente lá os que precisar.
+6. **CSS:** o Tailwind lê `./*/templates/**/*.html`, `./*/forms.py` e `./*/views.py`. Depois de criar páginas novas, corra `npm run build:css`.
+7. **Vistas:** use `@login_required` e `@permission_required(..., raise_exception=True)`. O acesso ao módulo (e o módulo ligado)
+   é verificado pelo `ModuleAccessMiddleware` para tudo o que estiver sob o `url_prefix`.
+8. **APIs fora do prefixo** (como `/api/sign/`, que tem de ter um endereço estável) **não passam** por esse middleware:
+   verifique à mão o acesso e se o módulo está ligado (ver `_token_user` em `signing/views.py`):
+   `modules.user_can_access(user, modulo)`.
+9. **Testes:** acesso, 403 sem acesso, acesso a outro módulo não dá acesso a este, módulo desligado.
+   Não escreva testes que assumam que só existe um módulo.
+
+## O que a plataforma ainda não generaliza
+
+- A **gestão de utilizadores** conhece o CertHub: conta as assinaturas e não deixa apagar quem já assinou.
+  Registos de outros módulos não impedem apagar um utilizador.
+- Os **grupos base** (Assinantes, Auditores) são só do CertHub.
+- O **CertHub** vive em parte dentro da app `portal` (certificados, tokens, histórico, definições e as suas permissões).
+  Separá-lo só compensa quando houver mais módulos.

@@ -1,7 +1,6 @@
-from django.templatetags.static import static
 from django.urls import reverse
 
-from . import modules
+from . import modules, presentation
 from .icons import ICONS
 
 PLATFORM_ADMIN_NAV = [
@@ -11,8 +10,7 @@ PLATFORM_ADMIN_NAV = [
     ("Notificações", "portal:notifications", "mail", "portal.manage_notifications"),
     ("Auditoria", "portal:audit", "list", "portal.view_audit"),
 ]
-ADMIN_KEY = "admin"
-ADMIN_IMAGE = "img/modules/admin.svg"
+ADMIN_KEY = presentation.ADMIN_KEY
 ADMIN_PREFIX = "/manage/"  # a Administração é um «mundo» próprio, como um módulo
 
 
@@ -26,14 +24,20 @@ def admin_items(user) -> list[dict]:
 
 def nav_entries(user) -> list[dict]:
     """Os «mundos» a que o utilizador pode entrar: os módulos com acesso e, se tiver permissões, a Administração.
-    Alimentam a página inicial (cartões) e o seletor de módulo."""
-    entries = [{"key": m.key, "kind": "module", "name": m.name, "icon": ICONS[m.icon],
-                "image": static(m.image) if m.image else None, "url": reverse(m.home_url_name)}
-               for m in modules.accessible_modules(user)]
+    Alimentam a página inicial (cartões) e o seletor de módulo. Nome, imagem e ordem vêm de `presentation`."""
+    pres = presentation.presentation()
+    accessible = {m.key: m for m in modules.accessible_modules(user)}
     items = admin_items(user)
-    if items:
-        entries.append({"key": ADMIN_KEY, "kind": "admin", "name": "Administração", "icon": ICONS["cog"],
-                        "image": static(ADMIN_IMAGE), "url": items[0]["url"]})
+    entries = []
+    for key in presentation.order(pres):
+        p = pres[key]
+        if key == ADMIN_KEY and items:
+            entries.append({"key": key, "kind": "admin", "name": p["name"], "icon": ICONS["cog"], "image": p["image"],
+                            "url": items[0]["url"]})
+        elif key in accessible:
+            m = accessible[key]
+            entries.append({"key": key, "kind": "module", "name": p["name"], "icon": ICONS[m.icon], "image": p["image"],
+                            "url": reverse(m.home_url_name)})
     return entries
 
 
@@ -66,7 +70,7 @@ def navigation(request):
                 continue
             items.append({"label": it.label, "url": reverse(it.url_name), "icon": ICONS[it.icon], "active": False})
         _mark_active(items, path, home["url"])
-        world = {"key": module.key, "name": module.name, "image": entry["image"], "icon": entry["icon"], "items": items}
+        world = {"key": module.key, "name": entry["name"], "image": entry["image"], "icon": entry["icon"], "items": items}
     elif path.startswith(ADMIN_PREFIX):
         entry = next((e for e in entries if e["key"] == ADMIN_KEY), None)
         if entry:

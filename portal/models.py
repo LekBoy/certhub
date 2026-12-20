@@ -51,9 +51,14 @@ class AuditEvent(models.Model):
 class ModuleState(models.Model):
     """Módulos desligados pelo administrador. Sem registo = ligado."""
 
-    key = models.CharField(max_length=64, unique=True)
+    key = models.CharField(max_length=64, unique=True)  # chave do módulo, ou "admin" (Administração)
     enabled = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
+    # apresentação (definida pelo administrador; vazio = original do módulo)
+    display_name = models.CharField(max_length=40, blank=True)
+    image_data = models.BinaryField(null=True, blank=True, editable=False)
+    image_updated_at = models.DateTimeField(null=True, blank=True)
+    position = models.PositiveIntegerField(null=True, blank=True)
 
 
 class NotificationSettings(models.Model):

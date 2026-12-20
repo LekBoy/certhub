@@ -86,3 +86,14 @@ audit(request, "server_created", server.name, "detalhe", module="servidores")
 
 Fora de uma vista (sem `request`), use `portal.audit.record_event(user, ação, alvo, detalhe, ip, module=...)`.
 Sem `module=`, o módulo deduz-se do prefixo conhecido ou do endereço (`url_prefix`); se nada coincidir, fica «Administração».
+
+## Nome, imagem e ordem (definidos pelo administrador)
+
+Em **Administração → Módulos** o administrador pode, para cada módulo e para a Administração: mudar o **nome**
+(máx. 40 caracteres, único), trocar a **imagem** e mudar a **ordem** dos cartões. O `name` e o `image` do `Module`
+são só os valores originais; o que se vê é o definido pelo administrador (`portal/presentation.py`).
+
+- A imagem é guardada na base de dados (`ModuleState`), não em ficheiro. Aceita PNG, JPG e WebP (nunca SVG) até 1 MB;
+  é validada, recortada a 16:10 e convertida para WebP 640×400 (remove metadados e conteúdo escondido).
+- Um módulo novo aparece automaticamente na página Módulos, com o nome e a imagem originais.
+- Requer o pacote `Pillow` (já em `requirements.txt`).

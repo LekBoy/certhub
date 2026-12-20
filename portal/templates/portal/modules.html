@@ -2,28 +2,64 @@
 {% block title %}Módulos{% endblock %}
 {% block heading %}Módulos{% endblock %}
 {% block content %}
-<p class="mb-6 max-w-2xl text-sm text-slate-600">Cada módulo tem o seu próprio acesso: um utilizador só vê um módulo se o seu grupo tiver a opção «Acesso ao módulo». Dentro do módulo, as permissões dizem o que pode fazer. Pode ligar ou desligar um módulo para toda a gente.</p>
+<p class="mb-6 max-w-2xl text-sm text-slate-600">Cada módulo tem o seu próprio acesso: um utilizador só vê um módulo se o seu grupo tiver a opção «Acesso ao módulo». Dentro do módulo, as permissões dizem o que pode fazer. Pode ligar ou desligar um módulo para toda a gente, mudar-lhe o nome e a imagem e escolher a ordem dos cartões na página inicial.</p>
 <div class="grid gap-5 lg:grid-cols-2">
   {% for r in rows %}
-  <section class="card p-6">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <h2 class="text-lg font-semibold text-slate-900">{{ r.module.name }}</h2>
-        <p class="mt-1 text-sm text-slate-600">{{ r.module.description }}</p>
+  <section class="card overflow-hidden">
+    <div class="flex">
+      <div class="w-40 shrink-0 bg-brand-800 sm:w-48">
+        <div class="aspect-[16/10] h-full w-full">{% include "_module_image.html" with e=r.p %}</div>
       </div>
-      {% if r.enabled %}<span class="badge-green">Ligado</span>{% else %}<span class="badge-slate">Desligado</span>{% endif %}
+      <div class="flex min-w-0 flex-1 items-start justify-between gap-3 p-5">
+        <div class="min-w-0">
+          <h2 class="break-words text-lg font-semibold text-slate-900">{{ r.p.name }}</h2>
+          {% if r.p.name != r.p.original_name %}<p class="text-xs text-slate-500">Nome original: {{ r.p.original_name }}</p>{% endif %}
+          <p class="mt-1 text-sm text-slate-600">{% if r.module %}{{ r.module.description }}{% else %}Utilizadores, grupos, módulos, notificações e auditoria.{% endif %}</p>
+        </div>
+        <div class="flex shrink-0 flex-col items-end gap-2">
+          {% if r.module %}{% if r.enabled %}<span class="badge-green">Ligado</span>{% else %}<span class="badge-slate">Desligado</span>{% endif %}{% endif %}
+          <div class="flex gap-1">
+            <form method="post" action="{% url 'portal:module_move' r.key 'up' %}">{% csrf_token %}<button class="btn-secondary px-2" title="Subir" aria-label="Subir" {% if r.first %}disabled{% endif %}>↑</button></form>
+            <form method="post" action="{% url 'portal:module_move' r.key 'down' %}">{% csrf_token %}<button class="btn-secondary px-2" title="Descer" aria-label="Descer" {% if r.last %}disabled{% endif %}>↓</button></form>
+          </div>
+        </div>
+      </div>
     </div>
-    <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
+    {% if r.module %}
+    <dl class="grid grid-cols-2 gap-4 px-6 pt-5 text-sm">
       <div><dt class="text-slate-500">Utilizadores com acesso</dt><dd class="mt-1 text-2xl font-semibold text-slate-900">{{ r.n_users }}</dd></div>
       <div><dt class="text-slate-500">Grupos com acesso</dt><dd class="mt-1">{% for g in r.groups %}<span class="badge-slate mr-1">{{ g.name }}</span>{% empty %}<span class="text-slate-400">nenhum</span>{% endfor %}</dd></div>
     </dl>
-    <div class="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-5">
+    {% endif %}
+    <details class="mx-6 mt-5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+      <summary class="cursor-pointer font-medium text-slate-700">Nome e imagem</summary>
+      <form method="post" action="{% url 'portal:module_rename' r.key %}" class="mt-3 flex gap-2">
+        {% csrf_token %}
+        <input name="name" value="{{ r.p.name }}" maxlength="{{ max_name }}" aria-label="Nome do módulo" class="block w-full rounded-lg border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500">
+        <button class="btn-secondary">Guardar nome</button>
+      </form>
+      <p class="mt-1 text-xs text-slate-500">Deixe vazio, ou escreva o nome original, para o repor.</p>
+      <form method="post" action="{% url 'portal:module_image_set' r.key %}" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-center gap-2">
+        {% csrf_token %}
+        <input type="file" name="image" accept="image/png,image/jpeg,image/webp" required aria-label="Nova imagem" class="block text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:ring-1 file:ring-slate-300">
+        <button class="btn-secondary">Alterar imagem</button>
+      </form>
+      <p class="mt-1 text-xs text-slate-500">PNG, JPG ou WebP, até 1 MB, de preferência 640×400 (16:10). É recortada e convertida automaticamente.</p>
+      {% if r.p.has_custom_image %}
+      <form method="post" action="{% url 'portal:module_image_reset' r.key %}" class="mt-3">{% csrf_token %}<button class="text-sm font-medium text-brand-500 hover:text-brand-700">Repor a imagem original</button></form>
+      {% endif %}
+    </details>
+    <div class="mt-5 flex flex-wrap gap-3 border-t border-slate-100 px-6 py-5">
+      {% if r.module %}
       {% if r.enabled %}<a href="{% url r.module.home_url_name %}" class="btn-secondary">Abrir módulo</a>{% endif %}
       <a href="{% url 'portal:groups' %}" class="btn-secondary">Gerir acessos (grupos)</a>
-      <form method="post" action="{% url 'portal:module_toggle' r.module.key %}" class="ml-auto"
-            data-confirm="{% if r.enabled %}Desligar o módulo «{{ r.module.name }}»? Deixa de estar disponível para toda a gente, incluindo a API.{% else %}Voltar a ligar o módulo «{{ r.module.name }}»?{% endif %}">
+      <form method="post" action="{% url 'portal:module_toggle' r.key %}" class="ml-auto"
+            data-confirm="{% if r.enabled %}Desligar o módulo «{{ r.p.name }}»? Deixa de estar disponível para toda a gente, incluindo a API.{% else %}Voltar a ligar o módulo «{{ r.p.name }}»?{% endif %}">
         {% csrf_token %}<button class="{% if r.enabled %}btn-danger{% else %}btn-primary{% endif %}">{% if r.enabled %}Desligar{% else %}Ligar{% endif %}</button>
       </form>
+      {% else %}
+      <p class="text-xs text-slate-500">A Administração não se pode desligar.</p>
+      {% endif %}
     </div>
   </section>
   {% endfor %}

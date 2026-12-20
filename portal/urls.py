@@ -37,6 +37,11 @@ urlpatterns = [
     path("manage/audit/export.<str:fmt>", manage.audit_export, name="audit_export"),
     path("manage/modules/", manage.modules_page, name="modules"),
     path("manage/modules/<str:key>/toggle/", manage.module_toggle, name="module_toggle"),
+    path("manage/modules/<str:key>/rename/", manage.module_rename, name="module_rename"),
+    path("manage/modules/<str:key>/image/", manage.module_image_set, name="module_image_set"),
+    path("manage/modules/<str:key>/image/reset/", manage.module_image_reset, name="module_image_reset"),
+    path("manage/modules/<str:key>/move/<str:direction>/", manage.module_move, name="module_move"),
+    path("module-image/<str:key>/", views.module_image, name="module_image"),
     path("login/", auth_views.LoginView.as_view(template_name="registration/login.html", redirect_authenticated_user=True), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

@@ -136,3 +136,20 @@ def revoke_token(request, pk):
     audit(request, "token_revoked", f"{token.name} ({request.user.username})")
     messages.success(request, f"Token «{token.name}» revogado.")
     return redirect("portal:tokens")
+
+
+@login_required
+def module_image(request, key):
+    """Imagem personalizada de um módulo (guardada na base de dados). Qualquer utilizador autenticado a vê nos cartões."""
+    from django.http import HttpResponse
+
+    from .models import ModuleState
+
+    state = ModuleState.objects.filter(key=key, image_data__isnull=False).first()
+    if not state or not state.image_updated_at:
+        raise Http404
+    resp = HttpResponse(bytes(state.image_data), content_type="image/webp")
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Cache-Control"] = "private, max-age=86400"  # o endereço leva ?v=<data>, por isso muda quando a imagem muda
+    resp["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return resp

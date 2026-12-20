@@ -25,11 +25,18 @@ def validate_upload(uploaded, site: SiteSettings):
 def sign_upload(uploaded, user, certificate: SigningCertificate, via_api: bool, ip=None):
     """Assina o ficheiro e devolve (nome, bytes assinados, sha256). Regista sempre auditoria."""
     site = SiteSettings.load()
-    if not certificate.usable_by(user):
-        raise RejectedUpload("Não tem acesso a este certificado, ou o certificado não está válido.")
-    if site.block_at_limit and certificate.limit_status == "reached":
-        raise LimitReached("O limite anual de assinaturas deste certificado foi atingido.")
-    name = validate_upload(uploaded, site)
+    try:
+        if not certificate.usable_by(user):
+            raise RejectedUpload("Não tem acesso a este certificado, ou o certificado não está válido.")
+        if site.block_at_limit and certificate.limit_status == "reached":
+            raise LimitReached("O limite anual de assinaturas deste certificado foi atingido.")
+        name = validate_upload(uploaded, site)
+    except RejectedUpload as exc:
+        from portal.audit import record_event
+
+        record_event(user, "file_sign_rejected", Path(uploaded.name).name,
+                     f"{certificate.name} · {'API' if via_api else 'web'} · {exc}"[:500], ip, module="certhub")
+        raise
     with tempfile.TemporaryDirectory(prefix="infrahub-sign-") as tmp:
         path = Path(tmp) / name
         with open(path, "wb") as f:

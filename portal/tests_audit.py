@@ -95,3 +95,9 @@ class SigningAuditTests(TestCase):
             self.post()
         e = AuditEvent.objects.get(action="file_sign_failed")
         self.assertIn("boom", e.detail)
+
+    def test_rejected_upload_is_audited(self):
+        r = self.client.post("/certhub/sign/", {"file": SimpleUploadedFile("a.txt", b"x"), "certificate": self.cert.pk})
+        e = AuditEvent.objects.get(action="file_sign_rejected")
+        self.assertEqual((e.module, e.username, e.target), ("certhub", "dev", "a.txt"))
+        self.assertIn("Extensão", e.detail)

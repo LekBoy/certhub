@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Procura vulnerabilidades conhecidas nas bibliotecas Python instaladas no ambiente virtual do InfraHub (pip-audit).
 

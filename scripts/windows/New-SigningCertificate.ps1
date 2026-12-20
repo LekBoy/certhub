@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Pede ao AD CS um certificado Code Signing cuja private key nasce NÃO EXPORTÁVEL no servidor de assinatura.
 

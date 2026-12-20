@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Testa a assinatura com o MESMO comando que o InfraHub (módulo CertHub) usa, num ficheiro .ps1 descartável.
   Correr no servidor de assinatura, com a conta que corre a app (para validar o acesso à key).

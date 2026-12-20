@@ -179,6 +179,21 @@ class CheckSecurityTests(TestCase):
         self.assertEqual(res["Sem redirecionamento http para https na aplicação"], WARN)  # DJANGO_SSL_REDIRECT=0
         self.assertNotIn("Cookies sem a marca Secure", res)
 
+    def test_web_config_wins_over_dotenv_value_in_shell(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        wc = '<environmentVariable name="DJANGO_BEHIND_HTTPS" value="1" />'
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "web.config").write_text(wc)
+            with mock.patch.dict(os.environ, {"DJANGO_BEHIND_HTTPS": "0"}), override_settings(
+                BASE_DIR=Path(d), SESSION_COOKIE_SECURE=False, CSRF_COOKIE_SECURE=False
+            ):
+                res = {t: l for l, t, _ in run_checks()}
+        self.assertEqual(res["Cookies de sessão e CSRF só por HTTPS"], OK)
+
     def test_web_config_without_https_flag_still_errors(self):
         import tempfile
         from pathlib import Path

@@ -50,7 +50,8 @@ def run_checks() -> list[tuple[str, str, str]]:
     # Esta consola não é o IIS: o HTTPS pode estar ligado só no web.config. Nesse caso calculam-se os valores efetivos.
     web_config = settings.BASE_DIR / "web.config"
     wc_text = web_config.read_text(errors="ignore") if web_config.exists() else ""
-    eff = {**_web_config_env(wc_text), **os.environ}
+    # No IIS as variáveis do web.config já estão no processo e o .env não as substitui (load_dotenv sem override).
+    eff = {**os.environ, **_web_config_env(wc_text)}
     cookies_secure = settings.SESSION_COOKIE_SECURE and settings.CSRF_COOKIE_SECURE
     ssl_redirect = getattr(settings, "SECURE_SSL_REDIRECT", False)
     hsts = getattr(settings, "SECURE_HSTS_SECONDS", 0)

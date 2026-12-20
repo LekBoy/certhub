@@ -44,6 +44,10 @@
     </section>
     <section class="card space-y-3 p-5">
       <h2 class="font-semibold text-slate-900">Ações</h2>
+      {% if has_mfa %}
+      <form method="post" action="{% url 'portal:user_mfa_reset' target.pk %}" data-confirm="Remover o MFA de «{{ target.username }}»? Terá de o configurar de novo. Use isto quando perdeu o telemóvel e os códigos de recuperação.">{% csrf_token %}
+        <button class="btn-secondary w-full">Remover MFA (perdeu o telemóvel)</button></form>
+      {% endif %}
       {% if locked %}
       <p class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-inset ring-red-200">Conta bloqueada por tentativas de login falhadas.</p>
       <form method="post" action="{% url 'portal:user_unlock' target.pk %}">{% csrf_token %}

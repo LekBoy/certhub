@@ -3,3 +3,5 @@ python-dotenv>=1.0
 cryptography>=42
 whitenoise>=6.7
 Pillow>=10.3
+pyotp>=2.9
+segno>=1.6

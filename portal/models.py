@@ -27,6 +27,11 @@ class UserProfile(models.Model):
     must_change_password = models.BooleanField(default=False)
     failed_logins = models.PositiveSmallIntegerField(default=0)  # falhas seguidas; um login certo repõe a zero
     locked_at = models.DateTimeField(null=True, blank=True)  # conta bloqueada até um administrador a desbloquear
+    # MFA (TOTP). O segredo fica cifrado (ver portal/mfa.py); `mfa_last_step` impede reutilizar um código já usado.
+    mfa_enabled = models.BooleanField(default=False)
+    mfa_secret = models.TextField(blank=True)
+    mfa_last_step = models.BigIntegerField(default=0)
+    mfa_enabled_at = models.DateTimeField(null=True, blank=True)
 
     @classmethod
     def for_user(cls, user):
@@ -156,3 +161,22 @@ class LoginFailure(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["ip_address", "created_at"])]
+
+
+class RecoveryCode(models.Model):
+    """Código de recuperação do MFA (uso único). Só se guarda o hash."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mfa_recovery_codes")
+    code_hash = models.CharField(max_length=64, db_index=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+
+class SecuritySettings(models.Model):
+    """Definições de segurança da plataforma (um só registo)."""
+
+    mfa_required = models.BooleanField("MFA obrigatório para todos", default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def load(cls) -> "SecuritySettings":
+        return cls.objects.get_or_create(pk=1)[0]

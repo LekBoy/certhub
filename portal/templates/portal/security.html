@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Segurança{% endblock %}
+{% block heading %}Segurança{% endblock %}
+{% block content %}
+<div class="grid gap-5 lg:grid-cols-3">
+  <section class="card space-y-3 p-6 lg:col-span-2">
+    <div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold text-slate-900">Verificação em dois passos (MFA)</h2>
+      {% if settings.mfa_required %}<span class="badge-green">Obrigatório</span>{% else %}<span class="badge-slate">Opcional</span>{% endif %}</div>
+    <p class="text-sm text-slate-600">{% if settings.mfa_required %}Todos têm de configurar o MFA. Quem ainda não o fez é levado a configurá-lo no próximo acesso.{% else %}Cada utilizador pode ativar o MFA em «A minha conta». Ao torná-lo obrigatório, quem ainda não o tem é levado a configurá-lo no próximo acesso.{% endif %}</p>
+    <form method="post" action="{% url 'portal:security_mfa_required' %}" data-confirm="{% if settings.mfa_required %}Deixar de exigir o MFA a todos?{% else %}Tornar o MFA obrigatório para todos? Configure primeiro o seu próprio MFA e guarde os códigos de recuperação.{% endif %}">{% csrf_token %}
+      <input type="hidden" name="required" value="{% if settings.mfa_required %}0{% else %}1{% endif %}">
+      <button class="{% if settings.mfa_required %}btn-secondary{% else %}btn-primary{% endif %}">{% if settings.mfa_required %}Deixar de exigir{% else %}Tornar obrigatório{% endif %}</button></form>
+  </section>
+  <section class="card p-6">
+    <p class="text-sm text-slate-500">Utilizadores ativos com MFA</p>
+    <p class="mt-1 text-3xl font-semibold text-slate-900">{{ n_mfa }} <span class="text-base font-normal text-slate-500">de {{ n_active }}</span></p>
+  </section>
+</div>
+<h2 class="mb-3 mt-8 text-base font-semibold text-slate-900">Utilizadores ativos sem MFA</h2>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Utilizador</th><th class="th">Último acesso</th><th class="th"></th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for u in page %}
+    <tr><td class="td"><div class="font-medium text-slate-900">{{ u.get_full_name|default:u.username }}</div><div class="text-xs text-slate-500">{{ u.username }}</div></td>
+      <td class="td whitespace-nowrap">{{ u.last_login|date:"d/m/Y H:i"|default:"nunca" }}</td>
+      <td class="td text-right"><a href="{% url 'portal:user_edit' u.pk %}" class="btn-secondary !px-3 !py-1.5">Abrir</a></td></tr>
+  {% empty %}<tr><td colspan="3" class="px-5 py-10 text-center text-sm text-slate-500">Todos os utilizadores ativos têm MFA.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with page=page keep=keep label="utilizadores" %}
+</div>
+{% endblock %}

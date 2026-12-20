@@ -62,3 +62,30 @@ reduz isto (a partir de um IP só se bloqueiam algumas contas por 15 minutos), m
   outros utilizadores (incluindo desativados) a trocar a palavra-passe no próximo acesso. Quem já tem sessão aberta é
   levado à página de troca no pedido seguinte. A conta de quem carrega no botão fica de fora (`password_change_forced`
   na Auditoria); o administrador troca a sua em «A minha conta».
+
+## 4. MFA (verificação em dois passos, TOTP)
+
+**Para o utilizador** («A minha conta» → «Verificação em dois passos»): instala uma app de autenticação (Microsoft
+Authenticator, Google Authenticator, …), lê o código QR, escreve o código de 6 dígitos e guarda os **8 códigos de
+recuperação** (só são mostrados uma vez; cada um serve uma só vez). A partir daí, o login pede a palavra-passe e depois o código.
+
+**Para o administrador** (Administração → **Segurança**):
+- «Tornar obrigatório»: quem ainda não tem MFA é levado a configurá-lo no próximo acesso e não vê mais nada até o fazer.
+  Antes de ligar, configure o seu próprio MFA e guarde os códigos de recuperação.
+- A página lista os utilizadores ativos sem MFA. Em Utilizadores, quem tem MFA mostra a etiqueta «MFA».
+- Utilizador que perdeu o telemóvel **e** os códigos: abrir o utilizador → «Remover MFA». Terá de o configurar de novo.
+- **Emergência** (o único administrador perdeu tudo), no servidor: `python manage.py reset_mfa NOME`.
+
+**Como funciona (segurança):**
+- O segredo fica **cifrado** na base de dados (Fernet, com a 1.ª chave de `INFRAHUB_FILE_KEY` se existir; senão com uma
+  chave derivada da `DJANGO_SECRET_KEY`). Os códigos de recuperação só existem como hash.
+- Um código TOTP só serve **uma vez** (guarda-se o último passo usado) e aceita ±30 s de diferença de relógio.
+- Erros no código contam para o **bloqueio da conta** (3 falhas) e para o limite por IP. Ficam na Auditoria:
+  `mfa_enabled`, `mfa_disabled`, `mfa_failed`, `mfa_recovery_used`, `mfa_recovery_regenerated`, `mfa_reset`,
+  `mfa_requirement_changed`.
+- Após a palavra-passe certa, o pedido de login fica pendente na sessão durante 5 minutos, **sem sessão iniciada**.
+- O formulário de login do **Django admin (`/admin/`)** foi desativado: redireciona para o login do InfraHub, para não
+  contornar o MFA. O `/admin/` continua só para superadministradores.
+- A API (tokens) não usa MFA.
+- Se alterar a `DJANGO_SECRET_KEY` (e não houver `INFRAHUB_FILE_KEY`), os segredos MFA deixam de poder ser lidos. Defina
+  `INFRAHUB_FILE_KEY` antes de rodar a `DJANGO_SECRET_KEY`.

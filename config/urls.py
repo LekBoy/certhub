@@ -17,6 +17,7 @@ from signing import views as signing_views
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.shortcuts import redirect
 from django.urls import include, path
 
 from signing import views as signing_views
@@ -28,7 +29,16 @@ admin.site.index_title = 'Utilizadores, grupos e certificados'
 # O Django admin fica só para superadministradores (emergência); a gestão normal é feita no InfraHub.
 admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
 
+
+def admin_login(request):
+    # o formulário de login do Django admin não pede MFA: o acesso passa sempre pelo login do InfraHub
+    from urllib.parse import urlencode
+
+    return redirect(f"/login/?{urlencode({'next': request.GET.get('next', '/admin/')})}")
+
+
 urlpatterns = [
+    path('admin/login/', admin_login),
     path('admin/', admin.site.urls),
     path('api/sign/', signing_views.sign_api, name='api_sign'),  # contrato estável para os pipelines
     path('certhub/', include('signing.urls')),

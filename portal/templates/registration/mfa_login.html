@@ -1,0 +1,37 @@
+{% load static %}<!doctype html>
+<html lang="pt" class="h-full bg-slate-50">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verificação · InfraHub</title>
+  <link rel="icon" type="image/png" href="{% static 'img/favicon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="h-full font-sans antialiased">
+<div class="flex min-h-full">
+  <div class="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-brand-900 p-12 lg:flex">
+    <img src="{% static 'img/login-art.svg' %}" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full object-cover">
+    <div class="absolute inset-y-0 left-0 z-10 w-2 bg-accent"></div>
+    <div class="relative z-10 flex items-center gap-4 text-white">
+      <img src="{% static 'img/bca-logo.png' %}" alt="BCA" class="h-20 w-auto rounded-sm">
+      <span class="text-xl font-semibold tracking-tight">InfraHub</span>
+    </div>
+  </div>
+  <div class="flex flex-1 items-center justify-center px-6 py-12">
+    <div class="w-full max-w-sm">
+      <img src="{% static 'img/bca-logo.png' %}" alt="BCA" class="mb-8 h-14 w-auto rounded-sm lg:hidden">
+      <h1 class="text-2xl font-semibold text-slate-900">Verificação em dois passos</h1>
+      <p class="mt-1 text-sm text-slate-500">Escreva o código de 6 dígitos da sua app de autenticação, ou um código de recuperação.</p>
+      <form method="post" class="mt-8 space-y-5">
+        {% csrf_token %}
+        {% if ip_blocked %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">Demasiadas tentativas falhadas a partir deste computador. Tente novamente dentro de alguns minutos.</div>
+        {% elif error %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ error }}</div>{% endif %}
+        <div><label class="label" for="id_code">Código</label>
+          <input class="block w-full rounded-lg border-slate-300 text-center text-lg tracking-widest shadow-sm focus:border-brand-500 focus:ring-brand-500" type="text" name="code" id="id_code" autofocus autocomplete="one-time-code" inputmode="text" maxlength="20" required></div>
+        <button class="btn-primary w-full" type="submit">Verificar</button>
+        <p class="text-center text-sm"><a href="{% url 'portal:login' %}" class="text-brand-600 hover:text-brand-500">Voltar ao início de sessão</a></p>
+      </form>
+    </div>
+  </div>
+</div>
+</body>
+</html>

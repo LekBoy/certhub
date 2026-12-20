@@ -1,7 +1,8 @@
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
 
-from . import lockout
+from . import lockout, mfa
+from .mfa_views import begin_login
 from .clientip import client_ip
 
 
@@ -17,6 +18,12 @@ class InfraLoginView(LoginView):
     template_name = "registration/login.html"
     form_class = InfraAuthenticationForm
     redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        user = form.get_user()
+        if mfa.has_mfa(user):  # 2.º passo: ainda não há sessão iniciada
+            return begin_login(self.request, user, self.get_success_url())
+        return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

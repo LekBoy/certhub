@@ -23,7 +23,7 @@ from .audit import audit
 from .forms import GroupForm, NotificationSettingsForm, PasswordForm, SiteSettingsForm, UserForm
 from .models import AuditEvent, NotificationLog, NotificationSettings, UserProfile
 from . import modules, notify, presentation
-from . import lockout
+from . import lockout, mfa
 from .pagination import paginate
 from .permissions import PLATFORM_PERMISSION_GROUPS, has_admin, perm_required
 
@@ -59,7 +59,8 @@ def _can_edit_user(actor, target) -> bool:
 def users(request):
     qs = User.objects.prefetch_related("groups").annotate(
         n_signed=Count("signing_requests"),
-        is_locked=Exists(UserProfile.objects.filter(user=OuterRef("pk"), locked_at__isnull=False)))
+        is_locked=Exists(UserProfile.objects.filter(user=OuterRef("pk"), locked_at__isnull=False)),
+        has_mfa=Exists(UserProfile.objects.filter(user=OuterRef("pk"), mfa_enabled=True)))
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "")
     group = request.GET.get("group", "")
@@ -119,6 +120,7 @@ def user_edit(request, pk):
         "form": form, "target": target,
         "tokens": SigningToken.objects.filter(user=target).order_by("-created_at")[:5],
         "n_signed": target.signing_requests.count(), "locked": lockout.is_locked(target),
+        "has_mfa": mfa.has_mfa(target),
     })
 
 

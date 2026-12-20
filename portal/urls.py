@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import auth_views as auth_login
+from . import mfa_views
 from . import certs, manage, views
 
 app_name = "portal"
@@ -46,5 +47,10 @@ urlpatterns = [
     path("manage/modules/<str:key>/move/<str:direction>/", manage.module_move, name="module_move"),
     path("module-image/<str:key>/", views.module_image, name="module_image"),
     path("login/", auth_login.InfraLoginView.as_view(), name="login"),
+    path("login/mfa/", mfa_views.login_mfa, name="login_mfa"),
+    path("account/mfa/", mfa_views.mfa_setup, name="mfa_setup"),
+    path("manage/security/", mfa_views.security_page, name="security"),
+    path("manage/security/mfa-required/", mfa_views.security_mfa_required, name="security_mfa_required"),
+    path("manage/users/<int:pk>/mfa-reset/", mfa_views.user_mfa_reset, name="user_mfa_reset"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

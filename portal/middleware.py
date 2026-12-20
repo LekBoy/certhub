@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.contrib.auth import logout
 
-from . import modules
+from . import mfa, modules
 from .audit import audit
 
 SESSION_LOGIN_KEY = "login_at"
@@ -50,6 +50,24 @@ class ForcePasswordChangeMiddleware:
                 allowed = (reverse("portal:password"), reverse("portal:logout"))
                 if request.path not in allowed and not request.path.startswith("/static/"):
                     return redirect("portal:password")
+        return self.get_response(request)
+
+
+class MFARequiredMiddleware:
+    """Com o MFA obrigatório, quem ainda não o configurou só pode configurá-lo (ou sair)."""
+
+    ALLOWED = ("/account/mfa/", "/logout/", "/static/")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and not request.path.startswith(self.ALLOWED):
+            profile = getattr(user, "profile", None)
+            pending_password = profile is not None and profile.must_change_password  # primeiro a troca de palavra-passe
+            if not pending_password and not (profile is not None and profile.mfa_enabled) and mfa.is_required():
+                return redirect("portal:mfa_setup")
         return self.get_response(request)
 
 

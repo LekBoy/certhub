@@ -29,7 +29,7 @@
         <td class="td"><div class="font-medium text-slate-900">{{ u.get_full_name|default:u.username }}{% if u.is_superuser %} <span class="badge-amber ml-1">Superadmin</span>{% endif %}</div>
           <div class="text-xs text-slate-500">{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}</div></td>
         <td class="td">{% for g in u.groups.all %}<span class="badge-slate mr-1">{{ g.name }}</span>{% empty %}<span class="text-slate-400">—</span>{% endfor %}</td>
-        <td class="td">{% if u.is_locked %}<span class="badge-red">Bloqueada</span>{% elif u.is_active %}<span class="badge-green">Ativo</span>{% else %}<span class="badge-slate">Desativado</span>{% endif %}</td>
+        <td class="td">{% if u.is_locked %}<span class="badge-red">Bloqueada</span>{% elif u.is_active %}<span class="badge-green">Ativo</span>{% else %}<span class="badge-slate">Desativado</span>{% endif %}{% if u.has_mfa %} <span class="badge-slate ml-1" title="Verificação em dois passos ativa">MFA</span>{% endif %}</td>
         <td class="td whitespace-nowrap">{{ u.last_login|date:"d/m/Y H:i"|default:"nunca" }}</td>
         <td class="td">{{ u.n_signed }}</td>
         <td class="td text-right"><a href="{% url 'portal:user_edit' u.pk %}" class="btn-secondary !px-3 !py-1.5">Editar</a></td>

@@ -11,7 +11,7 @@
     </div>
     <div><label class="label" for="email">E-mail</label><input id="email" type="email" name="email" value="{{ user.email }}" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500"></div>
     <div><label class="label">Grupos</label><p class="text-sm text-slate-700">{% for g in user.groups.all %}<span class="badge-slate mr-1">{{ g.name }}</span>{% empty %}—{% endfor %}</p></div>
-    <div class="flex justify-between"><a href="{% url 'portal:password' %}" class="btn-secondary">Alterar palavra-passe</a><button class="btn-primary">Guardar</button></div>
+    <div class="flex justify-between"><div class="flex gap-2"><a href="{% url 'portal:password' %}" class="btn-secondary">Alterar palavra-passe</a><a href="{% url 'portal:mfa_setup' %}" class="btn-secondary">Verificação em dois passos</a></div><button class="btn-primary">Guardar</button></div>
   </form>
 </div>
 {% endblock %}

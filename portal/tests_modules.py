@@ -105,7 +105,7 @@ class PagesAndMenuTests(TestCase):
         self.client.force_login(make_user("adm", "manage_users", "manage_modules", "view_audit"))
         r = self.client.get("/", follow=True)
         self.assertEqual(r.redirect_chain[-1][0], "/manage/users/")
-        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Utilizadores", "Módulos", "Auditoria"])
+        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Utilizadores", "Módulos", "Segurança", "Auditoria"])
         self.assertEqual(r.context["nav_world"]["name"], "Administração")
 
     def test_launcher_with_module_and_admin(self):

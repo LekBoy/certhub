@@ -10,7 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.views import PasswordChangeView
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Exists, Max, OuterRef, Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -23,6 +23,7 @@ from .audit import audit
 from .forms import GroupForm, NotificationSettingsForm, PasswordForm, SiteSettingsForm, UserForm
 from .models import AuditEvent, NotificationLog, NotificationSettings, UserProfile
 from . import modules, notify, presentation
+from . import lockout
 from .pagination import paginate
 from .permissions import PLATFORM_PERMISSION_GROUPS, has_admin, perm_required
 
@@ -56,7 +57,9 @@ def _can_edit_user(actor, target) -> bool:
 # ------------------------------------------------------------------ utilizadores
 @perm_required("portal.manage_users")
 def users(request):
-    qs = User.objects.prefetch_related("groups").annotate(n_signed=Count("signing_requests"))
+    qs = User.objects.prefetch_related("groups").annotate(
+        n_signed=Count("signing_requests"),
+        is_locked=Exists(UserProfile.objects.filter(user=OuterRef("pk"), locked_at__isnull=False)))
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "")
     group = request.GET.get("group", "")
@@ -115,8 +118,21 @@ def user_edit(request, pk):
     return render(request, "portal/user_form.html", {
         "form": form, "target": target,
         "tokens": SigningToken.objects.filter(user=target).order_by("-created_at")[:5],
-        "n_signed": target.signing_requests.count(),
+        "n_signed": target.signing_requests.count(), "locked": lockout.is_locked(target),
     })
+
+
+@perm_required("portal.manage_users")
+@require_POST
+def user_unlock(request, pk):
+    target = get_object_or_404(User, pk=pk)
+    if not _can_edit_user(request.user, target):
+        messages.error(request, "Só um superadministrador pode alterar outro superadministrador.")
+        return redirect("portal:users")
+    if lockout.unlock(target):
+        audit(request, "account_unlocked", target.username)
+        messages.success(request, f"Conta «{target.username}» desbloqueada.")
+    return redirect("portal:user_edit", pk=pk)
 
 
 @perm_required("portal.manage_users")
@@ -128,6 +144,8 @@ def user_reset_password(request, pk):
         return redirect("portal:users")
     raw = _temp_password(target)
     audit(request, "password_reset", target.username)
+    if lockout.unlock(target):
+        audit(request, "account_unlocked", target.username, "ao repor a palavra-passe")
     return render(request, "portal/user_credentials.html", {"target": target, "temp_password": raw, "created": False})
 
 

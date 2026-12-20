@@ -26,3 +26,21 @@ O que o IIS (HttpPlatformHandler) envia depende da versão e da configuração, 
 | IP do seu PC e não `9.9.9.9` | Tudo certo | Nada |
 | `127.0.0.1` | O IIS não envia o cabeçalho | Seguro, mas sem IP. Acrescente o cabeçalho no IIS (URL Rewrite: variável `HTTP_X_FORWARDED_FOR` = `{REMOTE_ADDR}`) e repita |
 | `9.9.9.9` | O IIS deixa passar o cabeçalho do cliente sem acrescentar o seu | **Não use** esta configuração: o IP pode ser falsificado. Retire os 2 argumentos novos do waitress e fale comigo |
+
+## 2. Bloqueio por tentativas de login falhadas
+
+- **Por conta:** 3 palavras-passe erradas seguidas bloqueiam a conta. Fica bloqueada até um **administrador** a desbloquear
+  (Administração → Utilizadores → abrir o utilizador → «Desbloquear conta»). Repor a palavra-passe também desbloqueia.
+  Um login certo repõe a contagem a zero. Mesmo com a palavra-passe certa, a conta bloqueada não entra.
+- **Por IP:** 20 falhas do mesmo IP em 15 minutos bloqueiam esse IP durante 15 minutos (inclui nomes que não existem).
+- **Mensagem igual** para palavra-passe errada, nome inexistente e conta bloqueada, para não revelar que contas existem.
+- **Sessões já abertas** não são terminadas pelo bloqueio.
+- **Auditoria:** `account_locked`, `account_unlocked`, `login_ip_blocked` (uma vez, quando o IP passa o limite) e
+  `login_failed` (com «conta bloqueada» no detalhe quando for o caso).
+- A API (tokens) não é afetada por este bloqueio.
+
+**Risco conhecido:** quem souber o nome de um utilizador pode bloqueá-lo de propósito com 3 tentativas. O limite por IP
+reduz isto (a partir de um IP só se bloqueiam algumas contas por 15 minutos), mas não o elimina.
+
+**Emergência (o único administrador ficou bloqueado)** — no servidor, com o ambiente virtual:
+`python manage.py unlock_user NOME`

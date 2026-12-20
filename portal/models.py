@@ -25,6 +25,8 @@ class PortalPermissions(models.Model):
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
     must_change_password = models.BooleanField(default=False)
+    failed_logins = models.PositiveSmallIntegerField(default=0)  # falhas seguidas; um login certo repõe a zero
+    locked_at = models.DateTimeField(null=True, blank=True)  # conta bloqueada até um administrador a desbloquear
 
     @classmethod
     def for_user(cls, user):
@@ -144,3 +146,13 @@ class NotificationLog(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["kind", "item_key", "threshold", "expires_on", "ok"])]
+
+
+class LoginFailure(models.Model):
+    """Uma tentativa de login falhada, por IP (inclui nomes que não existem). Serve o limite por IP; apaga-se ao fim de 1 dia."""
+
+    ip_address = models.GenericIPAddressField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["ip_address", "created_at"])]

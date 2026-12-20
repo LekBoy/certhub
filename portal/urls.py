@@ -1,6 +1,7 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
+from . import auth_views as auth_login
 from . import certs, manage, views
 
 app_name = "portal"
@@ -22,6 +23,7 @@ urlpatterns = [
     path("manage/users/new/", manage.user_create, name="user_create"),
     path("manage/users/<int:pk>/", manage.user_edit, name="user_edit"),
     path("manage/users/<int:pk>/reset-password/", manage.user_reset_password, name="user_reset_password"),
+    path("manage/users/<int:pk>/unlock/", manage.user_unlock, name="user_unlock"),
     path("manage/users/<int:pk>/delete/", manage.user_delete, name="user_delete"),
     path("manage/groups/", manage.groups, name="groups"),
     path("manage/groups/new/", manage.group_create, name="group_create"),
@@ -42,6 +44,6 @@ urlpatterns = [
     path("manage/modules/<str:key>/image/reset/", manage.module_image_reset, name="module_image_reset"),
     path("manage/modules/<str:key>/move/<str:direction>/", manage.module_move, name="module_move"),
     path("module-image/<str:key>/", views.module_image, name="module_image"),
-    path("login/", auth_views.LoginView.as_view(template_name="registration/login.html", redirect_authenticated_user=True), name="login"),
+    path("login/", auth_login.InfraLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 ]

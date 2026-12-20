@@ -1,2 +1,0 @@
-# Scripts de shell têm de ficar com fins de linha LF (no Windows o Git pode converter para CRLF e o bash recusa-os)
-*.sh text eol=lf

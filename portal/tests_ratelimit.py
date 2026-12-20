@@ -160,6 +160,35 @@ class CheckSecurityTests(TestCase):
             call_command("check_security", stdout=out)
         self.assertIn("0 erro(s)", out.getvalue())
 
+    def test_https_set_only_in_web_config_is_not_an_error(self):
+        import tempfile
+        from pathlib import Path
+
+        wc = ('<httpPlatform arguments="--trusted-proxy=127.0.0.1 --url-scheme=https x:y"><environmentVariables>'
+              '<environmentVariable name="DJANGO_BEHIND_HTTPS" value="1" />'
+              '<environmentVariable name="DJANGO_SSL_REDIRECT" value="0" />'
+              '<environmentVariable name="DJANGO_HSTS_SECONDS" value="31536000" />'
+              '</environmentVariables></httpPlatform>')
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "web.config").write_text(wc)
+            with override_settings(BASE_DIR=Path(d), SESSION_COOKIE_SECURE=False, CSRF_COOKIE_SECURE=False,
+                                   SECURE_SSL_REDIRECT=False, SECURE_HSTS_SECONDS=0):
+                res = {t: l for l, t, _ in run_checks()}
+        self.assertEqual(res["Cookies de sessão e CSRF só por HTTPS"], OK)
+        self.assertEqual(res["HSTS de pelo menos 1 ano"], OK)
+        self.assertEqual(res["Sem redirecionamento http para https na aplicação"], WARN)  # DJANGO_SSL_REDIRECT=0
+        self.assertNotIn("Cookies sem a marca Secure", res)
+
+    def test_web_config_without_https_flag_still_errors(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "web.config").write_text("<httpPlatform arguments='x' />")
+            with override_settings(BASE_DIR=Path(d), SESSION_COOKIE_SECURE=False):
+                res = {t: l for l, t, _ in run_checks()}
+        self.assertEqual(res["Cookies sem a marca Secure"], ERR)
+
     def test_web_config_without_trusted_proxy_warns(self):
         import tempfile
         from pathlib import Path

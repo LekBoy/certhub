@@ -1,10 +1,17 @@
 import os
+import re
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 OK, WARN, ERR = "OK", "AVISO", "ERRO"
 ONE_YEAR = 31536000
+
+
+def _web_config_env(text: str) -> dict[str, str]:
+    """Variáveis definidas no web.config (<environmentVariable name=... value=...>): só existem dentro do IIS,
+    não na consola onde este comando corre."""
+    return dict(re.findall(r'<environmentVariable\s+name="([^"]+)"\s+value="([^"]*)"', text))
 
 
 def run_checks() -> list[tuple[str, str, str]]:
@@ -40,14 +47,25 @@ def run_checks() -> list[tuple[str, str, str]]:
     else:
         add(OK, "ALLOWED_HOSTS definido", ", ".join(hosts))
 
-    if not (settings.SESSION_COOKIE_SECURE and settings.CSRF_COOKIE_SECURE):
-        add(ERR, "Cookies sem a marca Secure", "Atrás de HTTPS, definir DJANGO_BEHIND_HTTPS=1.")
+    # Esta consola não é o IIS: o HTTPS pode estar ligado só no web.config. Nesse caso calculam-se os valores efetivos.
+    web_config = settings.BASE_DIR / "web.config"
+    wc_text = web_config.read_text(errors="ignore") if web_config.exists() else ""
+    eff = {**_web_config_env(wc_text), **os.environ}
+    cookies_secure = settings.SESSION_COOKIE_SECURE and settings.CSRF_COOKIE_SECURE
+    ssl_redirect = getattr(settings, "SECURE_SSL_REDIRECT", False)
+    hsts = getattr(settings, "SECURE_HSTS_SECONDS", 0)
+    from_web_config = False
+    if not cookies_secure and eff.get("DJANGO_BEHIND_HTTPS") == "1":
+        cookies_secure, from_web_config = True, True
+        ssl_redirect = eff.get("DJANGO_SSL_REDIRECT", "1") == "1"
+        hsts = int(eff.get("DJANGO_HSTS_SECONDS", "3600") or 0)
+    if not cookies_secure:
+        add(ERR, "Cookies sem a marca Secure", "Atrás de HTTPS, definir DJANGO_BEHIND_HTTPS=1 (no .env ou no web.config).")
     else:
-        add(OK, "Cookies de sessão e CSRF só por HTTPS")
-    if not getattr(settings, "SECURE_SSL_REDIRECT", False):
+        add(OK, "Cookies de sessão e CSRF só por HTTPS", "(valor lido do web.config)" if from_web_config else "")
+    if not ssl_redirect:
         add(WARN, "Sem redirecionamento http para https na aplicação",
             "Normal se o IIS já o faz (DJANGO_SSL_REDIRECT=0). Confirme que não há binding http aberto.")
-    hsts = getattr(settings, "SECURE_HSTS_SECONDS", 0)
     if hsts >= ONE_YEAR:
         add(OK, "HSTS de pelo menos 1 ano")
     elif hsts > 0:
@@ -71,9 +89,8 @@ def run_checks() -> list[tuple[str, str, str]]:
         add(WARN, "INFRAHUB_FILE_KEY não definida",
             "Os segredos do MFA usam uma chave derivada da chave secreta; defina uma chave própria (ver docs/seguranca.md).")
 
-    web_config = settings.BASE_DIR / "web.config"
-    if web_config.exists():
-        text = web_config.read_text(errors="ignore")
+    if wc_text:
+        text = wc_text
         if "--trusted-proxy" in text:
             add(OK, "web.config com IP real do cliente (--trusted-proxy)")
         else:

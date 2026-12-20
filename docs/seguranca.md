@@ -58,3 +58,7 @@ reduz isto (a partir de um IP só se bloqueiam algumas contas por 15 minutos), m
 - Ao **alterar a palavra-passe**, as outras sessões dessa conta terminam (a atual mantém-se). Quando o administrador
   **repõe a palavra-passe**, todas as sessões dessa conta terminam.
 - A API (tokens) não usa sessões; tem as suas próprias datas de expiração.
+- **Forçar a troca a todos:** em Administração → Utilizadores, o botão «Forçar troca de palavras-passe» obriga todos os
+  outros utilizadores (incluindo desativados) a trocar a palavra-passe no próximo acesso. Quem já tem sessão aberta é
+  levado à página de troca no pedido seguinte. A conta de quem carrega no botão fica de fora (`password_change_forced`
+  na Auditoria); o administrador troca a sua em «A minha conta».

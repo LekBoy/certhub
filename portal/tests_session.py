@@ -135,3 +135,39 @@ class PasswordPolicyTests(TestCase):
         from .manage import _temp_password
 
         self.assertGreaterEqual(len(_temp_password(self.user)), 16)
+
+
+class ForcePasswordChangeAllTests(TestCase):
+    def setUp(self):
+        self.admin = make_user("adm", "manage_users")
+        self.a = User.objects.create_user("a", password=GOOD)
+        self.b = User.objects.create_user("b", password=GOOD, is_active=False)
+        self.client.force_login(self.admin)
+
+    def test_forces_everyone_except_the_actor(self):
+        r = self.client.post("/manage/users/force-password-change/", follow=True)
+        self.assertContains(r, "terão de trocar a palavra-passe")
+        from .models import UserProfile
+
+        self.assertTrue(UserProfile.objects.get(user=self.a).must_change_password)
+        self.assertTrue(UserProfile.objects.get(user=self.b).must_change_password)
+        self.assertFalse(UserProfile.objects.filter(user=self.admin, must_change_password=True).exists())
+        e = AuditEvent.objects.get(action="password_change_forced")
+        self.assertEqual((e.module, e.username), ("admin", "adm"))
+
+    def test_affected_user_is_sent_to_change_password_then_released(self):
+        self.client.post("/manage/users/force-password-change/")
+        c = self.client_class()
+        c.post("/login/", {"username": "a", "password": GOOD})
+        self.assertRedirects(c.get("/account/"), "/account/password/", fetch_redirect_response=False)
+        c.post("/account/password/", {"old_password": GOOD, "new_password1": "Ab3$efgh!jkL", "new_password2": "Ab3$efgh!jkL"})
+        self.assertEqual(c.get("/account/").status_code, 200)
+
+    def test_needs_permission_and_post(self):
+        self.client.force_login(make_user("x", "access_certhub"))
+        self.assertEqual(self.client.post("/manage/users/force-password-change/").status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get("/manage/users/force-password-change/").status_code, 405)
+
+    def test_button_is_on_users_page(self):
+        self.assertContains(self.client.get("/manage/users/"), "Forçar troca de palavras-passe")

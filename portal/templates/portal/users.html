@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Utilizadores{% endblock %}
 {% block heading %}Utilizadores{% endblock %}
-{% block actions %}<a href="{% url 'portal:user_create' %}" class="btn-primary">Novo utilizador</a>{% endblock %}
+{% block actions %}<div class="flex gap-2">
+  <form method="post" action="{% url 'portal:users_force_password_change' %}" data-confirm="Obrigar todos os outros utilizadores a trocar a palavra-passe no próximo acesso? A sua conta não é afetada.">{% csrf_token %}<button class="btn-secondary">Forçar troca de palavras-passe</button></form>
+  <a href="{% url 'portal:user_create' %}" class="btn-primary">Novo utilizador</a>
+</div>{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex flex-col gap-3 sm:flex-row">
   <input type="search" name="q" value="{{ q }}" placeholder="Nome, utilizador ou e-mail…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:max-w-sm">

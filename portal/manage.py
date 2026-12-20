@@ -124,6 +124,22 @@ def user_edit(request, pk):
 
 @perm_required("portal.manage_users")
 @require_POST
+def users_force_password_change(request):
+    """Obriga todos os outros utilizadores a trocar a palavra-passe no próximo acesso (o administrador que a pede fica de fora)."""
+    others = User.objects.exclude(pk=request.user.pk)
+    with transaction.atomic():
+        have = set(UserProfile.objects.filter(user__in=others).values_list("user_id", flat=True))
+        UserProfile.objects.bulk_create([UserProfile(user=u, must_change_password=True)
+                                         for u in others.exclude(pk__in=have)])
+        UserProfile.objects.filter(user__in=others).update(must_change_password=True)
+    n = others.count()
+    audit(request, "password_change_forced", "todos os utilizadores", f"{n} utilizador(es)")
+    messages.success(request, f"{n} utilizador(es) terão de trocar a palavra-passe no próximo acesso.")
+    return redirect("portal:users")
+
+
+@perm_required("portal.manage_users")
+@require_POST
 def user_unlock(request, pk):
     target = get_object_or_404(User, pk=pk)
     if not _can_edit_user(request.user, target):

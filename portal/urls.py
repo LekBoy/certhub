@@ -22,6 +22,7 @@ urlpatterns = [
     path("manage/users/", manage.users, name="users"),
     path("manage/users/new/", manage.user_create, name="user_create"),
     path("manage/users/<int:pk>/", manage.user_edit, name="user_edit"),
+    path("manage/users/force-password-change/", manage.users_force_password_change, name="users_force_password_change"),
     path("manage/users/<int:pk>/reset-password/", manage.user_reset_password, name="user_reset_password"),
     path("manage/users/<int:pk>/unlock/", manage.user_unlock, name="user_unlock"),
     path("manage/users/<int:pk>/delete/", manage.user_delete, name="user_delete"),

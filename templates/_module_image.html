@@ -1,0 +1,2 @@
+{# imagem de um módulo/destino; sem imagem própria mostra o ícone sobre o fundo azul. Variáveis: e (destino) #}
+{% if e.image %}<img src="{{ e.image }}" alt="" class="h-full w-full object-cover">{% else %}<span class="flex h-full w-full items-center justify-center bg-brand-800 text-white/80"><svg class="h-1/2 w-1/2 max-h-12 max-w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.4"><path stroke-linecap="round" stroke-linejoin="round" d="{{ e.icon }}"/></svg></span>{% endif %}

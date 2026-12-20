@@ -98,10 +98,10 @@ class UserManagementTests(ManageBase):
         self.assertRedirects(self.client.get("/"), "/account/password/")
         r = self.client.post("/account/password/", {
             "old_password": "x", "new_password1": "Zq!9-long-pass-77", "new_password2": "Zq!9-long-pass-77"})
-        self.assertRedirects(r, "/")
+        self.assertRedirects(r, "/", fetch_redirect_response=False)
         profile.refresh_from_db()
         self.assertFalse(profile.must_change_password)
-        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/", follow=True).status_code, 200)
 
     def test_weak_password_rejected(self):
         u = self.user_in("t")
@@ -362,7 +362,7 @@ class CertificateManagementTests(ManageBase):
         cert.save()
         SigningRequest.objects.create(user=self.admin, certificate=cert, filename="a.dll", size=1,
                                       sha256_original="a" * 64, status="ok")
-        r = self.client.get("/")
+        r = self.client.get("/certhub/")
         self.assertContains(r, "Limite anual atingido")
         self.assertContains(r, "Renovação em")
 

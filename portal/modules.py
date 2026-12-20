@@ -47,6 +47,7 @@ class Module:
     dashboard: Callable | None = None  # request -> dict (contexto do widget) ou None
     dashboard_template: str | None = None
     expiry_items: Callable | None = None  # () -> [ExpiryItem]: o que pode expirar (alimenta as notificações)
+    image: str | None = None  # imagem do cartão na página inicial, relativa a static/ (ex.: "img/modules/certhub.svg")
 
     @property
     def permission_codes(self) -> list[str]:

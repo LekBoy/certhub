@@ -12,7 +12,8 @@ CERTHUB = Module(
     description="Certificados: assinatura de código e inventário de certificados.",
     icon="lock",
     url_prefix="/certhub/",
-    home_url_name="portal:certificates",
+    home_url_name="portal:certhub_home",  # página inicial do módulo (a visão geral)
+    image="img/modules/certhub.svg",
     access_perm="portal.access_certhub",
     nav=[
         NavItem("Assinar ficheiro", "signing:sign", "pen", "signing.can_sign"),

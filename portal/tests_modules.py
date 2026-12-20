@@ -91,33 +91,69 @@ class PagesAndMenuTests(TestCase):
     def test_menu_follows_access_and_permissions(self):
         pedro = make_user("pedro", "access_certhub", "can_sign")
         self.client.force_login(pedro)
+        r = self.client.get("/certhub/history/")
+        labels = [i["label"] for i in r.context["nav_world"]["items"]]
+        self.assertEqual(labels, ["Início", "Assinar ficheiro", "Certificados de assinatura", "Histórico", "Tokens de API"])
+        self.assertEqual(r.context["nav_world"]["name"], "CertHub")
+
+    def test_single_module_user_goes_straight_in(self):
+        self.client.force_login(make_user("pedro", "access_certhub", "can_sign"))
         r = self.client.get("/")
-        labels = [i["label"] for s in r.context["nav_sections"] for i in s["items"]]
-        self.assertEqual(labels, ["Assinar ficheiro", "Certificados de assinatura", "Histórico", "Tokens de API"])
-        self.assertEqual(r.context["nav_admin"], [])
-        self.assertEqual(r.context["nav_sections"][0]["module"].name, "CertHub")
+        self.assertRedirects(r, "/certhub/")
+
+    def test_admin_only_user_goes_straight_to_admin(self):
+        self.client.force_login(make_user("adm", "manage_users", "manage_modules", "view_audit"))
+        r = self.client.get("/", follow=True)
+        self.assertEqual(r.redirect_chain[-1][0], "/manage/users/")
+        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Utilizadores", "Módulos", "Auditoria"])
+        self.assertEqual(r.context["nav_world"]["name"], "Administração")
+
+    def test_launcher_with_module_and_admin(self):
+        self.client.force_login(make_user("pedro", "access_certhub", "manage_users"))
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([e["name"] for e in r.context["entries"]], ["CertHub", "Administração"])
+        self.assertContains(r, "Filtrar módulos")
+        self.assertIsNone(r.context["nav_world"])
 
     def test_user_without_access_sees_no_module_and_a_hint(self):
         self.client.force_login(make_user("pedro", "can_sign"))
         r = self.client.get("/")
-        self.assertEqual(r.context["nav_sections"], [])
+        self.assertEqual(r.context["entries"], [])
         self.assertContains(r, "Ainda não tem acesso a nenhum módulo")
 
-    def test_admin_menu_follows_platform_permissions(self):
-        self.client.force_login(make_user("adm", "manage_users", "manage_modules", "view_audit"))
-        r = self.client.get("/")
-        self.assertEqual([i["label"] for i in r.context["nav_admin"]], ["Utilizadores", "Módulos", "Auditoria"])
-        self.assertEqual(r.context["nav_sections"], [])
+    def test_account_page_has_no_sidebar(self):
+        self.client.force_login(make_user("pedro", "access_certhub"))
+        self.assertIsNone(self.client.get("/account/").context["nav_world"])
+
+    def test_module_home_needs_access(self):
+        self.assertEqual(self.client.get("/certhub/").status_code, 302)  # anónimo
+        self.client.force_login(make_user("pedro", "can_sign"))
+        self.assertEqual(self.client.get("/certhub/").status_code, 403)
+
+    def test_inicio_is_active_only_on_exact_home(self):
+        self.client.force_login(make_user("pedro", "access_certhub"))
+        act = lambda url: [i["label"] for i in self.client.get(url).context["nav_world"]["items"] if i["active"]]
+        self.assertEqual(act("/certhub/"), ["Início"])
+        self.assertEqual(act("/certhub/history/"), ["Histórico"])
+
+    def test_switcher_lists_only_accessible_modules(self):
+        self.client.force_login(make_user("pedro", "access_certhub"))
+        r = self.client.get("/certhub/history/")
+        self.assertEqual([e["name"] for e in r.context["nav_entries"]], ["CertHub"])
+
+    def test_admin_world_on_manage_pages(self):
+        self.client.force_login(make_user("adm", "manage_users", "access_certhub"))
+        r = self.client.get("/manage/users/")
+        self.assertEqual(r.context["nav_world"]["name"], "Administração")
+        self.assertEqual([e["name"] for e in r.context["nav_entries"]], ["CertHub", "Administração"])
 
     def test_most_specific_menu_item_is_active(self):
         root = User.objects.create_superuser("root", password="x")
         self.client.force_login(root)
-        r = self.client.get("/certhub/tokens/all/")
-        active = [i["label"] for s in r.context["nav_sections"] for i in s["items"] if i["active"]]
-        self.assertEqual(active, ["Todos os tokens"])
-        r = self.client.get("/certhub/tokens/")
-        active = [i["label"] for s in r.context["nav_sections"] for i in s["items"] if i["active"]]
-        self.assertEqual(active, ["Tokens de API"])
+        act = lambda url: [i["label"] for i in self.client.get(url).context["nav_world"]["items"] if i["active"]]
+        self.assertEqual(act("/certhub/tokens/all/"), ["Todos os tokens"])
+        self.assertEqual(act("/certhub/tokens/"), ["Tokens de API"])
 
     def test_anonymous_is_sent_to_login_not_403(self):
         r = self.client.get("/certhub/history/")
@@ -133,9 +169,9 @@ class PagesAndMenuTests(TestCase):
 
     def test_dashboard_shows_certhub_block_only_with_access(self):
         self.client.force_login(make_user("pedro", "access_certhub", "can_sign"))
-        self.assertContains(self.client.get("/"), "Certificados válidos")
+        self.assertContains(self.client.get("/certhub/"), "Certificados válidos")
         self.client.force_login(make_user("outro", "can_sign"))
-        self.assertNotContains(self.client.get("/"), "Certificados válidos")
+        self.assertEqual(self.client.get("/certhub/").status_code, 403)
 
 
 class ApiAccessTests(TestCase):
@@ -197,8 +233,8 @@ class ModulesPageTests(TestCase):
         for user in (root, pedro):
             self.client.force_login(user)
             self.assertEqual(self.client.get("/certhub/history/").status_code, 403)
-            sections = [s["module"].key for s in self.client.get("/").context["nav_sections"]]
-            self.assertNotIn("certhub", sections)  # pode haver outros módulos ligados
+            entries = self.client.get("/", follow=True).context["nav_entries"]
+            self.assertNotIn("certhub", [e["key"] for e in entries])  # pode haver outros módulos ligados
         t = SigningToken(user=pedro, name="ci")
         raw = t.set_new_token()
         t.save()

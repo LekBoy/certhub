@@ -41,7 +41,7 @@ class PortalTests(TestCase):
     def test_dashboard_lists_expiring(self):
         make_cert("soon", 10)
         self.client.force_login(self.signer)
-        r = self.client.get("/")
+        r = self.client.get("/certhub/")
         self.assertEqual(r.context["widgets"][0]["d"]["stats"]["expiring"], 1)
         self.assertContains(r, "soon")
 

@@ -6,6 +6,7 @@ from . import certs, manage, views
 app_name = "portal"
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("certhub/", views.module_home, {"key": "certhub"}, name="certhub_home"),
     path("certhub/certificates/", views.certificates, name="certificates"),
     path("certhub/certificates/new/", certs.certificate_create, name="certificate_create"),
     path("certhub/certificates/<int:pk>/", certs.certificate_edit, name="certificate_edit"),

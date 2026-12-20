@@ -33,6 +33,7 @@ Lista de verificação. Cada ponto foi confirmado ao acrescentar um módulo de t
    SERVIDORES = Module(
        key="servidores", name="Servidores", description="Inventário de servidores.", icon="archive",
        url_prefix="/servidores/", home_url_name="servidores:list",
+       image="img/modules/servidores.svg",   # opcional: ilustração do cartão (16:10); sem ela usa o ícone
        access_perm="servidores.access_servidores",
        nav=[NavItem("Lista", "servidores:list", "archive", "servidores.view_server")],
        permission_groups=[("Servidores", [
@@ -47,9 +48,10 @@ Lista de verificação. Cada ponto foi confirmado ao acrescentar um módulo de t
    def register_all():
        modules.register(SERVIDORES)
    ```
-4. **`makemigrations` e `migrate`.** O módulo passa a aparecer no menu (secção própria, só para quem tem acesso),
+4. **`makemigrations` e `migrate`.** O módulo passa a aparecer na página inicial (cartão), no seletor de módulos da barra lateral e no menu próprio (só para quem tem acesso),
    na matriz de permissões dos grupos (um cartão por módulo, com o «Acesso ao módulo»), na página **Módulos**
-   (ligar e desligar) e, se tiver `dashboard`, no Painel. O grupo **Administradores** recebe as permissões do módulo;
+   (ligar e desligar) e, se tiver `dashboard`, na página inicial do módulo (`/<módulo>/`, com o item automático «Início» no menu).
+   Na página inicial do InfraHub o módulo aparece como um cartão (imagem + nome); quem só tem um módulo entra diretamente nele. O grupo **Administradores** recebe as permissões do módulo;
    os grupos Assinantes e Auditores são só do CertHub.
 5. **Ícones:** os do menu estão em `portal/icons.py`; acrescente lá os que precisar.
 6. **CSS:** o Tailwind lê `./*/templates/**/*.html`, `./*/forms.py` e `./*/views.py`. Depois de criar páginas novas, corra `npm run build:css`.

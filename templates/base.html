@@ -10,52 +10,69 @@
 <body class="h-full font-sans text-slate-800 antialiased">
 <div id="overlay" class="fixed inset-0 z-30 hidden bg-slate-900/50 lg:hidden"></div>
 
-<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-brand-900 transition-transform lg:translate-x-0">
-  <div class="flex h-16 items-center gap-3 px-5">
-    <img src="{% static 'img/bca-logo.png' %}" alt="BCA" class="h-10 w-auto rounded-sm">
-    <span class="leading-tight">
-      <span class="block text-base font-semibold tracking-tight text-white">InfraHub</span>
-      <span class="block text-[11px] uppercase tracking-wider text-white/50">BCA</span>
-    </span>
-  </div>
-  <div class="h-0.5 bg-accent"></div>
-  <nav class="mt-4 flex-1 space-y-1 overflow-y-auto px-3 text-sm font-medium">
-    {% include "_nav_item.html" with url=nav_home.url label="Painel" icon=nav_home.icon active=nav_home.active %}
-    {% for section in nav_sections %}
-    <div class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">{{ section.module.name }}</div>
-    {% for it in section.items %}{% include "_nav_item.html" with url=it.url label=it.label icon=it.icon active=it.active %}{% endfor %}
-    {% endfor %}
-    {% if nav_admin %}
-    <div class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-500">Administração</div>
-    {% for it in nav_admin %}{% include "_nav_item.html" with url=it.url label=it.label icon=it.icon active=it.active %}{% endfor %}
-    {% endif %}
-  </nav>
-  <div class="border-t border-white/10 p-4">
-    <div class="flex items-center gap-3">
-      <a href="{% url 'portal:account' %}" class="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:bg-white/5" title="A minha conta">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-semibold uppercase text-white">{{ user.username|slice:":2" }}</span>
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm font-medium text-white">{{ user.get_full_name|default:user.username }}</span>
-          <span class="block truncate text-xs text-slate-400">{{ user.email|default:user.username }}</span>
-        </span>
-      </a>
-      <form method="post" action="{% url 'portal:logout' %}">{% csrf_token %}
-        <button title="Terminar sessão" class="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white">
-          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
-        </button>
-      </form>
-    </div>
-  </div>
-</aside>
-
-<div class="lg:pl-64">
-  <header class="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6 lg:px-8">
-    <button id="menu" class="rounded-md p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Abrir menu">
+<header class="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b-[3px] border-accent bg-brand-900 px-4 text-white sm:px-6">
+  <div class="flex items-center gap-3">
+    {% if nav_world %}<button id="menu" class="rounded-md p-2 text-slate-300 hover:bg-white/10 lg:hidden" aria-label="Abrir menu">
       <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+    </button>{% endif %}
+    <a href="{% url 'portal:dashboard' %}" class="flex items-center gap-3" title="Início">
+      <img src="{% static 'img/bca-logo.png' %}" alt="BCA" class="h-9 w-auto rounded-sm">
+      <span class="text-lg font-semibold tracking-tight">InfraHub</span>
+    </a>
+  </div>
+  <div class="flex items-center gap-2">
+    <a href="{% url 'portal:account' %}" class="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-white/10" title="A minha conta">
+      <span class="hidden text-sm text-slate-300 sm:block">{{ user.get_full_name|default:user.username }}</span>
+      <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold uppercase text-white">{{ user.username|slice:":2" }}</span>
+    </a>
+    <form method="post" action="{% url 'portal:logout' %}">{% csrf_token %}
+      <button title="Terminar sessão" class="rounded-md p-2 text-slate-300 hover:bg-white/10 hover:text-white">
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
+      </button>
+    </form>
+  </div>
+</header>
+
+{% if nav_world %}
+<aside id="sidebar" class="fixed bottom-0 left-0 top-16 z-30 w-64 -translate-x-full overflow-y-auto bg-brand-900 px-3 py-4 transition-transform lg:translate-x-0">
+  <div class="relative mb-5">
+    {% if nav_entries|length > 1 %}
+    <button id="sw-btn" type="button" aria-haspopup="true" aria-expanded="false" class="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-left text-white transition hover:bg-white/10">
+      <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
+      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-base font-semibold">{{ nav_world.name }}</span></span>
+      <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="m7 9 5 5 5-5"/></svg>
     </button>
+    <div id="sw-menu" class="absolute inset-x-0 top-full z-10 mt-2 hidden rounded-2xl bg-white p-2.5 text-slate-800 shadow-2xl ring-1 ring-slate-200">
+      <input id="sw-filter" type="search" autocomplete="off" placeholder="Filtrar módulos…" aria-label="Filtrar módulos" class="mb-2 block h-9 w-full rounded-lg border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500">
+      {% for e in nav_entries %}
+      <a href="{{ e.url }}" data-name="{{ e.name }}" class="sw-item flex items-center gap-3 rounded-xl p-1.5 text-sm font-semibold text-brand-800 hover:bg-slate-100 {% if e.current %}bg-brand-50{% endif %}">
+        <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=e %}</span>{{ e.name }}
+        {% if e.current %}<svg class="ml-auto h-4 w-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>{% endif %}
+      </a>
+      {% endfor %}
+      <p id="sw-empty" class="hidden px-2 py-3 text-center text-xs text-slate-500">Nenhum módulo corresponde.</p>
+      <a href="{% url 'portal:dashboard' %}" class="mt-1 block border-t border-slate-100 px-2 pb-1 pt-3 text-center text-sm font-semibold text-brand-500 hover:text-brand-700">Todos os módulos</a>
+    </div>
+    {% else %}
+    <div class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-white">
+      <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
+      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-base font-semibold">{{ nav_world.name }}</span></span>
+    </div>
+    {% endif %}
+  </div>
+  <nav class="space-y-1 text-sm font-medium">
+    {% for it in nav_world.items %}{% include "_nav_item.html" with url=it.url label=it.label icon=it.icon active=it.active %}{% endfor %}
+  </nav>
+</aside>
+{% endif %}
+
+<div class="pt-16 {% if nav_world %}lg:pl-64{% endif %}">
+  {% block pagebar %}
+  <div class="sticky top-16 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6 lg:px-8">
     <h1 class="text-lg font-semibold text-slate-900">{% block heading %}{% endblock %}</h1>
     <div class="ml-auto">{% block actions %}{% endblock %}</div>
-  </header>
+  </div>
+  {% endblock %}
 
   <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
     {% if messages %}
@@ -91,10 +108,33 @@
     document.getElementById("confirm-no").onclick = () => dlg.close();
     dlg.showModal();
   });
-  const sb = document.getElementById("sidebar"), ov = document.getElementById("overlay");
+  const sb = document.getElementById("sidebar"), ov = document.getElementById("overlay"), menu = document.getElementById("menu");
   const toggle = open => { sb.classList.toggle("-translate-x-full", !open); ov.classList.toggle("hidden", !open); };
-  document.getElementById("menu").onclick = () => toggle(true);
-  ov.onclick = () => toggle(false);
+  if (sb && menu) { menu.onclick = () => toggle(true); ov.onclick = () => toggle(false); }
+
+  // seletor de módulo (barra lateral)
+  const swBtn = document.getElementById("sw-btn");
+  if (swBtn) {
+    const swMenu = document.getElementById("sw-menu"), swFilter = document.getElementById("sw-filter"), swEmpty = document.getElementById("sw-empty");
+    const items = [...swMenu.querySelectorAll(".sw-item")];
+    const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const apply = () => {
+      const q = norm(swFilter.value.trim()); let n = 0;
+      items.forEach(a => { const ok = !q || norm(a.dataset.name).includes(q); a.classList.toggle("hidden", !ok); if (ok) n++; });
+      swEmpty.classList.toggle("hidden", n > 0);
+    };
+    const setOpen = open => {
+      swMenu.classList.toggle("hidden", !open); swBtn.setAttribute("aria-expanded", open);
+      if (open) { swFilter.value = ""; apply(); swFilter.focus(); }
+    };
+    swBtn.addEventListener("click", ev => { ev.stopPropagation(); setOpen(swMenu.classList.contains("hidden")); });
+    document.addEventListener("click", ev => { if (!swMenu.contains(ev.target)) setOpen(false); });
+    swFilter.addEventListener("input", apply);
+    swFilter.addEventListener("keydown", ev => {
+      if (ev.key === "Enter") { const first = items.find(a => !a.classList.contains("hidden")); if (first) first.click(); }
+    });
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape") setOpen(false); });
+  }
 </script>
 {% block scripts %}{% endblock %}
 </body>

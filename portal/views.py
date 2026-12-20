@@ -3,8 +3,10 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -14,6 +16,7 @@ from signing.models import SigningCertificate, SigningRequest, SigningToken, Sit
 
 from . import modules
 from .audit import audit
+from .context import nav_entries
 
 
 def _visible_requests(user):
@@ -24,12 +27,26 @@ def _visible_requests(user):
 
 @login_required
 def dashboard(request):
-    """Painel da plataforma: um bloco por módulo a que o utilizador tem acesso."""
+    """Página inicial: um cartão por módulo a que o utilizador tem acesso (e a Administração, se tiver permissões).
+    Quem só tem um destino entra logo nele."""
+    entries = nav_entries(request.user)
+    if len(entries) == 1:
+        return redirect(entries[0]["url"])
+    return render(request, "portal/home.html", {"entries": entries})
+
+
+@login_required
+def module_home(request, key):
+    """Página inicial de um módulo (a sua visão geral): o bloco do painel que o módulo declara."""
+    module = modules.get(key)
+    if module is None:
+        raise Http404
+    if not modules.user_can_access(request.user, module):
+        raise PermissionDenied
     widgets = []
-    for module in modules.accessible_modules(request.user):
-        if module.dashboard and module.dashboard_template:
-            widgets.append({"module": module, "template": module.dashboard_template, "d": module.dashboard(request)})
-    return render(request, "portal/dashboard.html", {"widgets": widgets})
+    if module.dashboard and module.dashboard_template:
+        widgets.append({"module": module, "template": module.dashboard_template, "d": module.dashboard(request)})
+    return render(request, "portal/module_home.html", {"module": module, "widgets": widgets})
 
 
 @login_required

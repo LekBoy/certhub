@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Painel{% endblock %}
-{% block heading %}Painel{% endblock %}
+{% block title %}{{ module.name }}{% endblock %}
+{% block heading %}Visão geral{% endblock %}
 {% block content %}
 {% for w in widgets %}{% include w.template with d=w.d %}{% empty %}
 <div class="mx-auto max-w-md rounded-xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
-  <p class="text-sm text-slate-600">Ainda não tem acesso a nenhum módulo. Peça a um administrador para o adicionar ao grupo certo.</p>
+  <p class="text-sm text-slate-600">O módulo {{ module.name }} ainda não tem uma visão geral. Use o menu à esquerda.</p>
 </div>
 {% endfor %}
 {% endblock %}

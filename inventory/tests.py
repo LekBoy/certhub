@@ -268,7 +268,7 @@ class InventoryViews(TestCase):
     def test_dashboard_inventory_block_and_nav(self):
         a, _ = build("soon.pt", days=5)
         self.upload(("a.crt", der(a)))
-        r = self.client.get("/")
+        r = self.client.get("/certhub/")
         self.assertEqual(r.context["widgets"][0]["d"]["inv"]["expiring"], 1)
         self.assertContains(r, "Inventário de certificados")
         self.assertContains(r, 'href="/certhub/inventory/"')

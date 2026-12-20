@@ -2,6 +2,8 @@
 <!-- MODELO do web.config do IIS. Na VM:  copy web.config.example web.config
      e ajustar à máquina: os caminhos (processPath e stdoutLogFile, se a pasta não for C:\infrahub) e, enquanto
      o site for HTTP, tirar --url-scheme=https e pôr DJANGO_BEHIND_HTTPS=0.
+     --trusted-proxy / --trusted-proxy-headers: o waitress só aceita o IP do cliente (X-Forwarded-For) quando o pedido
+     vem do próprio IIS (127.0.0.1); sem isto a auditoria regista sempre 127.0.0.1. Confirme na VM (docs/seguranca.md).
      O web.config verdadeiro está no .gitignore: não vai para o Git. -->
 <configuration>
   <system.webServer>
@@ -9,7 +11,7 @@
       <add name="httpPlatformHandler" path="*" verb="*" modules="httpPlatformHandler" resourceType="Unspecified" />
     </handlers>
     <httpPlatform processPath="C:\infrahub\venv\Scripts\waitress-serve.exe"
-                  arguments="--listen=127.0.0.1:%HTTP_PLATFORM_PORT% --url-scheme=https config.wsgi:application"
+                  arguments="--listen=127.0.0.1:%HTTP_PLATFORM_PORT% --url-scheme=https --trusted-proxy=127.0.0.1 --trusted-proxy-headers=x-forwarded-for config.wsgi:application"
                   startupTimeLimit="60" requestTimeout="00:10:00"
                   stdoutLogEnabled="true" stdoutLogFile="C:\infrahub\logs\waitress.log">
       <environmentVariables>

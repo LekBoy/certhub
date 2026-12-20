@@ -1,3 +1,4 @@
+from .clientip import client_ip
 from .models import AuditEvent
 
 ADMIN_MODULE = "admin"
@@ -6,7 +7,8 @@ ADMIN_MODULE = "admin"
 _PREFIXES = {
     "certificate_": "certhub", "inventory_": "certhub", "token_": "certhub", "settings_": "certhub",
     "notifications_": "certhub", "file_": "certhub",
-    "user_": ADMIN_MODULE, "password_": ADMIN_MODULE, "group_": ADMIN_MODULE, "module_": ADMIN_MODULE,
+    "api_": "certhub",
+    "login_": ADMIN_MODULE, "logout": ADMIN_MODULE, "user_": ADMIN_MODULE, "password_": ADMIN_MODULE, "group_": ADMIN_MODULE, "module_": ADMIN_MODULE,
 }
 
 
@@ -29,5 +31,5 @@ def record_event(user, action: str, target: str = "", detail: str = "", ip=None,
 
 def audit(request, action: str, target: str = "", detail: str = "", module: str | None = None):
     user = request.user if getattr(request, "user", None) and request.user.is_authenticated else None
-    return record_event(user, action, target, detail, request.META.get("REMOTE_ADDR"),
+    return record_event(user, action, target, detail, client_ip(request),
                         module or module_of(action, request.path))

@@ -5,6 +5,9 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from portal.audit import record_event
+from portal.clientip import client_ip
+
 from .models import SigningCertificate, SigningToken, SiteSettings
 from .service import LimitReached, RejectedUpload, sign_upload
 from .signer import SigningError
@@ -30,7 +33,7 @@ def sign_page(request):
             error = "Escolha um ficheiro e um certificado válido."
         else:
             try:
-                return _download(*sign_upload(uploaded, request.user, cert, via_api=False, ip=request.META.get("REMOTE_ADDR")))
+                return _download(*sign_upload(uploaded, request.user, cert, via_api=False, ip=client_ip(request)))
             except (RejectedUpload, SigningError) as exc:
                 error = str(exc)
         if request.headers.get("X-Requested-With") == "fetch":
@@ -65,6 +68,8 @@ def sign_api(request):
     """curl -H "Authorization: Bearer <token>" -F file=@Foo.dll [-F certificate=<id>] -o Foo.signed.dll URL"""
     user = _token_user(request)
     if user is None:
+        record_event(None, "api_auth_failed", "API", "token inválido, expirado ou sem permissão", client_ip(request),
+                     module="certhub")
         return JsonResponse({"error": "Token inválido, expirado ou sem permissão."}, status=401)
     uploaded = request.FILES.get("file")
     if not uploaded:
@@ -78,7 +83,7 @@ def sign_api(request):
     if cert is None:
         return JsonResponse({"error": "Indique 'certificate' (id) de um certificado a que tem acesso."}, status=400)
     try:
-        return _download(*sign_upload(uploaded, user, cert, via_api=True, ip=request.META.get("REMOTE_ADDR")))
+        return _download(*sign_upload(uploaded, user, cert, via_api=True, ip=client_ip(request)))
     except LimitReached as exc:
         return JsonResponse({"error": str(exc)}, status=429)
     except RejectedUpload as exc:

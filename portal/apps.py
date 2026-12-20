@@ -10,5 +10,7 @@ class PortalConfig(AppConfig):
         from .certhub_module import register_all
         from .permissions import ensure_default_groups
 
+        from . import signals  # noqa: F401  (regista os receivers de login)
+
         register_all()
         post_migrate.connect(ensure_default_groups, sender=self)

@@ -184,7 +184,7 @@ class DownloadAccessTests(PfxDownloadBase):
         self.download(dev, self.cert)
         self.cert.download_groups.add(group)
         self.download(dev, self.cert)
-        actions = list(AuditEvent.objects.filter(username="ines").order_by("id").values_list("action", flat=True))
+        actions = list(AuditEvent.objects.filter(username="ines").exclude(action="login_success").order_by("id").values_list("action", flat=True))
         self.assertEqual(actions, ["certificate_pfx_download_denied", "certificate_pfx_downloaded"])
 
     def test_list_shows_button_only_to_allowed(self):

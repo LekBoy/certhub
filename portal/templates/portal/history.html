@@ -31,14 +31,6 @@
     </tbody>
   </table>
   </div>
-  {% if page.paginator.num_pages > 1 %}
-  <div class="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
-    <span>Página {{ page.number }} de {{ page.paginator.num_pages }} · {{ page.paginator.count }} registos</span>
-    <div class="flex gap-2">
-      {% if page.has_previous %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.previous_page_number }}">Anterior</a>{% endif %}
-      {% if page.has_next %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.next_page_number }}">Seguinte</a>{% endif %}
-    </div>
-  </div>
-  {% endif %}
+  {% include "_pagination.html" with page=page keep=keep label="registos" %}
 </div>
 {% endblock %}

@@ -1,0 +1,10 @@
+{# Rodapé de listagem. Variáveis: page, keep, label (ex.: "utilizadores"); opcional: param (omissão "page") #}
+<div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
+  <span>{{ page.paginator.count }} {{ label|default:"registos" }}{% if page.paginator.num_pages > 1 %} · Página {{ page.number }} de {{ page.paginator.num_pages }}{% endif %}</span>
+  {% if page.paginator.num_pages > 1 %}
+  <div class="flex gap-2">
+    {% if page.has_previous %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}{{ param|default:'page' }}={{ page.previous_page_number }}">Anterior</a>{% endif %}
+    {% if page.has_next %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}{{ param|default:'page' }}={{ page.next_page_number }}">Seguinte</a>{% endif %}
+  </div>
+  {% endif %}
+</div>

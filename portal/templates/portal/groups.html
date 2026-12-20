@@ -39,6 +39,6 @@
     </tbody>
   </table>
   </div>
-  <div class="border-t border-slate-100 px-5 py-3 text-sm text-slate-500">{{ rows|length }} de {{ total }} grupo{{ total|pluralize }}</div>
+  {% include "_pagination.html" with page=page keep=keep label="grupos" %}
 </div>
 {% endblock %}

@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from portal.audit import audit
+from portal.pagination import paginate
 from portal.permissions import perm_required
 
 from . import parsing
@@ -65,9 +66,9 @@ def inventory_list(request):
     usages = CertificateUsage.objects
     servers = sorted(set(usages.exclude(hostname="").values_list("hostname", flat=True)))
     apps = sorted(set(usages.exclude(application="").values_list("application", flat=True)))
-    keep = "&".join(f"{k}={v}" for k, v in f.items() if v)
+    page, keep = paginate(request, qs)
     return render(request, "inventory/list.html", {
-        "certs": qs, "stats": stats, "filters": f, "types": InventoryCertificate.Type.choices,
+        "certs": page, "page": page, "stats": stats, "filters": f, "types": InventoryCertificate.Type.choices,
         "servers": servers, "apps": apps, "keep": keep,
     })
 
@@ -215,9 +216,10 @@ def inventory_detail(request, pk):
             audit(request, "inventory_updated", cert.name, ", ".join(sorted(form.changed_data)))
             messages.success(request, "Dados guardados.")
             return redirect("inventory:detail", pk=pk)
+    usages_page, usages_keep = paginate(request, cert.usages.all(), 10, "up")
     return render(request, "inventory/detail.html", {
         "cert": cert, "form": form, "can_manage": can_manage, "usage_form": UsageForm(),
-        "usages": cert.usages.all(),
+        "usages": usages_page, "usages_page": usages_page, "usages_keep": usages_keep,
     })
 
 

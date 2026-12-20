@@ -68,6 +68,7 @@
         {% for l in log %}<li class="py-2"><span class="{% if l.ok %}text-emerald-700{% else %}text-red-700{% endif %}">{% if l.ok %}✓{% else %}✗{% endif %}</span> {{ l.item_name|default:"Teste" }} <span class="text-xs text-slate-500">{{ l.created_at|date:"d/m H:i" }}{% if l.error %} — {{ l.error|truncatechars:80 }}{% endif %}</span></li>
         {% empty %}<li class="py-2 text-slate-500">Ainda sem envios.</li>{% endfor %}
       </ul>
+      {% include "_pagination.html" with page=log keep=log_keep label="envios" param="lp" %}
     </section>
   </div>
 </div>

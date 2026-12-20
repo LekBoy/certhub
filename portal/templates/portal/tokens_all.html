@@ -20,5 +20,6 @@
     <tr><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Ainda não há tokens.</td></tr>
   {% endfor %}
   </tbody>
-</table></div></div>
+</table></div>
+{% include "_pagination.html" with page=page keep=keep label="tokens" %}</div>
 {% endblock %}

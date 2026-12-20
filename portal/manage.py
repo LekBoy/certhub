@@ -4,13 +4,11 @@ import datetime
 import json
 import os
 import secrets
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, User
 from django.contrib.auth.views import PasswordChangeView
-from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.http import Http404, HttpResponse
@@ -25,6 +23,7 @@ from .audit import audit
 from .forms import GroupForm, NotificationSettingsForm, PasswordForm, SiteSettingsForm, UserForm
 from .models import AuditEvent, NotificationLog, NotificationSettings, UserProfile
 from . import modules, notify, presentation
+from .pagination import paginate
 from .permissions import PLATFORM_PERMISSION_GROUPS, has_admin, perm_required
 
 
@@ -70,8 +69,7 @@ def users(request):
         qs = qs.filter(is_active=False)
     if group.isdigit():
         qs = qs.filter(groups__pk=int(group))
-    page = Paginator(qs.order_by("username"), 25).get_page(request.GET.get("page"))
-    keep = "&".join(f"{k}={v}" for k, v in (("q", q), ("status", status), ("group", group)) if v)
+    page, keep = paginate(request, qs.order_by("username"))
     return render(request, "portal/users.html", {
         "page": page, "q": q, "status": status, "group": group, "groups": Group.objects.all(), "keep": keep,
     })
@@ -167,7 +165,8 @@ def groups(request):
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(user__username__icontains=q)).distinct()
     rows = []
-    for g in qs.order_by("name"):
+    page, keep = paginate(request, qs.order_by("name"))
+    for g in page:
         codes = [f"{p.content_type.app_label}.{p.codename}" for p in g.permissions.all()]
         accessible = [m for m in modules.all_modules() if m.access_perm in codes]
         inner = [labels[c] for c in codes if c in labels and not any(c == m.access_perm for m in modules.all_modules())]
@@ -175,7 +174,7 @@ def groups(request):
             "group": g, "modules": accessible, "permissions": sorted(inner),
             "members": sorted(u.username for u in g.user_set.all()),
         })
-    return render(request, "portal/groups.html", {"rows": rows, "q": q, "total": Group.objects.count()})
+    return render(request, "portal/groups.html", {"rows": rows, "q": q, "page": page, "keep": keep})
 
 
 def _permission_groups():
@@ -276,7 +275,8 @@ def group_delete(request, pk):
 @perm_required("portal.manage_tokens")
 def tokens_all(request):
     qs = SigningToken.objects.select_related("user").order_by("-created_at")
-    return render(request, "portal/tokens_all.html", {"tokens": qs})
+    page, keep = paginate(request, qs)
+    return render(request, "portal/tokens_all.html", {"tokens": page, "page": page, "keep": keep})
 
 
 @perm_required("portal.manage_tokens")
@@ -322,9 +322,10 @@ def notifications(request):
         return redirect("portal:notifications")
     env = [(name, bool(os.environ.get(name))) for name in NOTIFY_ENV_VARS]
     pending = notify.pending_alerts(cfg)
+    log_page, log_keep = paginate(request, NotificationLog.objects.all(), 15, "lp")
     return render(request, "portal/notifications.html", {
         "form": form, "cfg": cfg, "env": env, "pending": pending,
-        "log": NotificationLog.objects.all()[:15]})
+        "log": log_page, "log_keep": log_keep})
 
 
 @require_POST
@@ -385,10 +386,9 @@ def _audit_filtered(request):
 def audit_log(request):
     qs, f = _audit_filtered(request)
     names = _audit_module_names()
-    page = Paginator(qs, 30).get_page(request.GET.get("page"))
+    page, keep = paginate(request, qs, 30)
     for e in page:
         e.module_name = names.get(e.module, e.module or "—")
-    keep = urlencode({k: v for k, v in f.items() if v})
     summary = []
     if request.GET.get("view") == "summary":
         for row in AuditEvent.objects.values("module").annotate(n=Count("id"), last=Max("created_at")).order_by("-n"):

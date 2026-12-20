@@ -25,6 +25,7 @@
         {% endfor %}
         </tbody>
       </table></div>
+      {% if usages_page %}{% include "_pagination.html" with page=usages_page keep=usages_keep label="utilizações" param="up" %}{% endif %}
       {% if can_manage %}
       <form method="post" action="{% url 'inventory:usage_add' cert.pk %}" class="border-t border-slate-100 p-5">{% csrf_token %}
         <p class="text-sm font-medium text-slate-700">Adicionar utilização</p>

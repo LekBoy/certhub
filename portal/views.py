@@ -4,7 +4,6 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,6 +16,7 @@ from signing.models import SigningCertificate, SigningRequest, SigningToken, Sit
 from . import modules
 from .audit import audit
 from .context import nav_entries
+from .pagination import paginate
 
 
 def _visible_requests(user):
@@ -51,12 +51,12 @@ def module_home(request, key):
 
 @login_required
 def certificates(request):
-    certs = list(SigningCertificate.objects.order_by("not_after"))
+    page, keep = paginate(request, SigningCertificate.objects.order_by("not_after"))
     can_sign = request.user.has_perm("signing.can_sign")
-    for c in certs:  # o que ESTE utilizador pode fazer com cada certificado
+    for c in page:  # o que ESTE utilizador pode fazer com cada certificado
         c.me_sign = can_sign and c.usable_by(request.user)
         c.me_download = c.can_download(request.user)
-    return render(request, "portal/certificates.html", {"certificates": certs})
+    return render(request, "portal/certificates.html", {"certificates": page, "page": page, "keep": keep})
 
 
 @login_required
@@ -69,8 +69,7 @@ def history(request):
     if q:
         qs = qs.filter(Q(filename__icontains=q) | Q(sha256_original__startswith=q.lower())
                        | Q(sha256_signed__startswith=q.lower()) | Q(user__username__icontains=q))
-    page = Paginator(qs, 20).get_page(request.GET.get("page"))
-    keep = "&".join(f"{k}={v}" for k, v in (("status", status), ("q", q)) if v)
+    page, keep = paginate(request, qs, 20)
     return render(request, "portal/history.html", {
         "page": page, "status": status, "q": q, "keep": keep,
         "all_users": request.user.has_perm("portal.view_all_history"),
@@ -117,8 +116,9 @@ def tokens(request):
                 token.save()
                 new_expires = token.expires_at
                 audit(request, "token_created", f"{name} ({request.user.username}), expira {token.expires_at:%d/%m/%Y}")
+    page, keep = paginate(request, SigningToken.objects.filter(user=request.user).order_by("-created_at"), 10)
     return render(request, "portal/tokens.html", {
-        "tokens": SigningToken.objects.filter(user=request.user).order_by("-created_at"),
+        "tokens": page, "page": page, "keep": keep,
         "raw_token": raw, "new_expires": new_expires, "api_url": request.build_absolute_uri(reverse("api_sign")),
         "valid_days": site.token_valid_days,
         "min_date": timezone.localdate() + timedelta(days=1),

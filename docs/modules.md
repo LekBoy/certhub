@@ -97,3 +97,8 @@ são só os valores originais; o que se vê é o definido pelo administrador (`p
   é validada, recortada a 16:10 e convertida para WebP 640×400 (remove metadados e conteúdo escondido).
 - Um módulo novo aparece automaticamente na página Módulos, com o nome e a imagem originais.
 - Requer o pacote `Pillow` (já em `requirements.txt`).
+
+## Listagens
+
+Todas as listagens são paginadas. Numa vista nova use `portal.pagination.paginate(request, queryset, por_página)`
+(devolve a página e os filtros a manter nos links) e, no fim da tabela, `{% include "_pagination.html" with page=page keep=keep label="registos" %}`.

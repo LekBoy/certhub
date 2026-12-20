@@ -58,5 +58,6 @@
       {% if stats.total %}Nenhum certificado corresponde aos filtros.{% else %}O inventário está vazio.{% if perms.inventory.manage_inventory %} <a href="{% url 'inventory:upload' %}" class="font-medium text-brand-600">Carregue os primeiros certificados</a>.{% endif %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
-</table></div></div>
+</table></div>
+{% include "_pagination.html" with page=page keep=keep label="certificados" %}</div>
 {% endblock %}

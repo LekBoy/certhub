@@ -1,6 +1,10 @@
 """Administração dentro do CertHub: utilizadores, grupos, tokens, definições e auditoria."""
+import csv
+import datetime
+import json
 import os
 import secrets
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -8,8 +12,8 @@ from django.contrib.auth.models import Group, User
 from django.contrib.auth.views import PasswordChangeView
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
-from django.http import Http404
+from django.db.models import Count, Max, Q
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
@@ -351,15 +355,84 @@ def notifications_run(request):
 
 
 # ---------------------------------------------------------------------- auditoria
+def _audit_module_names():
+    names = {m.key: m.name for m in modules.all_modules()}
+    names["admin"] = "Administração"
+    return names
+
+
+def _audit_filtered(request):
+    qs = AuditEvent.objects.all()
+    f = {k: request.GET.get(k, "").strip() for k in ("q", "module", "user", "action", "from", "to")}
+    if f["q"]:
+        qs = qs.filter(Q(username__icontains=f["q"]) | Q(action__icontains=f["q"]) | Q(target__icontains=f["q"])
+                       | Q(detail__icontains=f["q"]))
+    if f["module"]:
+        qs = qs.filter(module=f["module"])
+    if f["user"]:
+        qs = qs.filter(username=f["user"])
+    if f["action"]:
+        qs = qs.filter(action=f["action"])
+    for key, lookup in (("from", "created_at__date__gte"), ("to", "created_at__date__lte")):
+        if f[key]:
+            try:
+                qs = qs.filter(**{lookup: datetime.date.fromisoformat(f[key])})
+            except ValueError:
+                f[key] = ""
+    return qs, f
+
+
 @perm_required("portal.view_audit")
 def audit_log(request):
-    qs = AuditEvent.objects.all()
-    q = request.GET.get("q", "").strip()
-    if q:
-        qs = qs.filter(Q(username__icontains=q) | Q(action__icontains=q) | Q(target__icontains=q)
-                       | Q(detail__icontains=q))
+    qs, f = _audit_filtered(request)
+    names = _audit_module_names()
     page = Paginator(qs, 30).get_page(request.GET.get("page"))
-    return render(request, "portal/audit.html", {"page": page, "q": q, "keep": f"q={q}" if q else ""})
+    for e in page:
+        e.module_name = names.get(e.module, e.module or "—")
+    keep = urlencode({k: v for k, v in f.items() if v})
+    summary = []
+    if request.GET.get("view") == "summary":
+        for row in AuditEvent.objects.values("module").annotate(n=Count("id"), last=Max("created_at")).order_by("-n"):
+            top = list(AuditEvent.objects.filter(module=row["module"]).exclude(username="").values("username")
+                       .annotate(n=Count("id")).order_by("-n")[:3])
+            summary.append({"key": row["module"], "name": names.get(row["module"], row["module"] or "—"),
+                            "n": row["n"], "last": row["last"], "top": top})
+    return render(request, "portal/audit.html", {
+        "page": page, "f": f, "keep": keep, "summary": summary, "view": request.GET.get("view", ""),
+        "module_choices": sorted(names.items(), key=lambda kv: kv[1]),
+        "action_choices": AuditEvent.objects.order_by().values_list("action", flat=True).distinct().order_by("action"),
+        "users": AuditEvent.objects.exclude(username="").order_by().values_list("username", flat=True).distinct().order_by("username"),
+    })
+
+
+@perm_required("portal.view_audit")
+def audit_export(request, fmt):
+    if fmt not in ("csv", "json"):
+        raise Http404
+    qs, _ = _audit_filtered(request)
+    names = _audit_module_names()
+    rows = qs[:50000]
+    audit(request, "audit_exported", fmt.upper(), f"{min(qs.count(), 50000)} evento(s)", module="admin")
+    if fmt == "json":
+        data = [{"time": e.created_at.isoformat(), "module": e.module, "module_name": names.get(e.module, e.module),
+                 "user": e.username, "action": e.action, "target": e.target, "detail": e.detail,
+                 "ip": e.ip_address} for e in rows]
+        resp = HttpResponse(json.dumps(data, ensure_ascii=False, indent=1), content_type="application/json")
+    else:
+        resp = HttpResponse(content_type="text/csv; charset=utf-8")
+        resp.write("\ufeff")
+        w = csv.writer(resp, delimiter=";")
+        w.writerow(["data", "módulo", "utilizador", "ação", "alvo", "detalhe", "ip"])
+        for e in rows:
+            w.writerow([_csv_safe(x) for x in (e.created_at.strftime("%Y-%m-%d %H:%M:%S"), names.get(e.module, e.module),
+                                              e.username, e.action, e.target, e.detail, e.ip_address or "")])
+    resp["Content-Disposition"] = f'attachment; filename="auditoria.{fmt}"'
+    return resp
+
+
+def _csv_safe(v):
+    v = str(v)
+    return "'" + v if v[:1] in "=+-@\t\r" else v  # evita injeção de fórmulas no Excel
 
 
 # ------------------------------------------------------------------------- conta

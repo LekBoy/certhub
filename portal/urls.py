@@ -34,6 +34,7 @@ urlpatterns = [
     path("manage/notifications/test/", manage.notifications_test, name="notifications_test"),
     path("manage/notifications/run/", manage.notifications_run, name="notifications_run"),
     path("manage/audit/", manage.audit_log, name="audit"),
+    path("manage/audit/export.<str:fmt>", manage.audit_export, name="audit_export"),
     path("manage/modules/", manage.modules_page, name="modules"),
     path("manage/modules/<str:key>/toggle/", manage.module_toggle, name="module_toggle"),
     path("login/", auth_views.LoginView.as_view(template_name="registration/login.html", redirect_authenticated_user=True), name="login"),

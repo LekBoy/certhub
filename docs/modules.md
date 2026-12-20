@@ -70,3 +70,19 @@ Lista de verificação. Cada ponto foi confirmado ao acrescentar um módulo de t
 - Os **grupos base** (Assinantes, Auditores) são só do CertHub.
 - O **CertHub** vive em parte dentro da app `portal` (certificados, tokens, histórico, definições e as suas permissões).
   Separá-lo só compensa quando houver mais módulos.
+
+## Auditoria por módulo
+
+Cada evento da auditoria (`AuditEvent`) tem um campo `module`. A página **Administração → Auditoria** filtra por
+módulo, utilizador, ação e datas, tem um resumo por módulo e exporta CSV/JSON (também para o SIEM). Só se registam
+**ações** (criar, editar, apagar, assinar, descarregar), não consultas, e não há apagamento automático.
+
+Num módulo novo, registe sempre com o módulo explícito:
+
+```python
+from portal.audit import audit
+audit(request, "server_created", server.name, "detalhe", module="servidores")
+```
+
+Fora de uma vista (sem `request`), use `portal.audit.record_event(user, ação, alvo, detalhe, ip, module=...)`.
+Sem `module=`, o módulo deduz-se do prefixo conhecido ou do endereço (`url_prefix`); se nada coincidir, fica «Administração».

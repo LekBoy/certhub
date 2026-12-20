@@ -37,6 +37,7 @@ class AuditEvent(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="audit_events")
     username = models.CharField(max_length=150, blank=True)  # fica mesmo se o utilizador for apagado
+    module = models.CharField(max_length=64, blank=True, db_index=True)  # chave do módulo ("admin" = Administração)
     action = models.CharField(max_length=64)
     target = models.CharField(max_length=255, blank=True)
     detail = models.TextField(blank=True)

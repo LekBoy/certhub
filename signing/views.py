@@ -30,7 +30,7 @@ def sign_page(request):
             error = "Escolha um ficheiro e um certificado válido."
         else:
             try:
-                return _download(*sign_upload(uploaded, request.user, cert, via_api=False))
+                return _download(*sign_upload(uploaded, request.user, cert, via_api=False, ip=request.META.get("REMOTE_ADDR")))
             except (RejectedUpload, SigningError) as exc:
                 error = str(exc)
         if request.headers.get("X-Requested-With") == "fetch":
@@ -78,7 +78,7 @@ def sign_api(request):
     if cert is None:
         return JsonResponse({"error": "Indique 'certificate' (id) de um certificado a que tem acesso."}, status=400)
     try:
-        return _download(*sign_upload(uploaded, user, cert, via_api=True))
+        return _download(*sign_upload(uploaded, user, cert, via_api=True, ip=request.META.get("REMOTE_ADDR")))
     except LimitReached as exc:
         return JsonResponse({"error": str(exc)}, status=429)
     except RejectedUpload as exc:

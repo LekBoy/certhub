@@ -1,18 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Auditoria{% endblock %}
 {% block heading %}Auditoria{% endblock %}
+{% block actions %}
+<div class="flex gap-2">
+  <a class="btn-secondary" href="{% url 'portal:audit_export' 'csv' %}?{{ keep }}">Exportar CSV</a>
+  <a class="btn-secondary" href="{% url 'portal:audit_export' 'json' %}?{{ keep }}">Exportar JSON</a>
+</div>
+{% endblock %}
 {% block content %}
-<form method="get" class="mb-5 flex gap-3">
-  <input type="search" name="q" value="{{ q }}" placeholder="Utilizador, ação, alvo ou detalhe…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:max-w-sm">
-  <button class="btn-secondary" type="submit">Filtrar</button>
+<div class="mb-5 flex gap-2 text-sm font-medium">
+  <a href="?" class="rounded-lg px-3 py-1.5 {% if view != 'summary' %}bg-brand-800 text-white{% else %}bg-white text-slate-600 ring-1 ring-slate-200{% endif %}">Eventos</a>
+  <a href="?view=summary" class="rounded-lg px-3 py-1.5 {% if view == 'summary' %}bg-brand-800 text-white{% else %}bg-white text-slate-600 ring-1 ring-slate-200{% endif %}">Resumo por módulo</a>
+</div>
+
+{% if view == 'summary' %}
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for s in summary %}
+  <a href="?module={{ s.key }}" class="card block p-5 hover:ring-2 hover:ring-brand-500">
+    <p class="text-base font-semibold text-slate-900">{{ s.name }}</p>
+    <p class="mt-2 text-3xl font-semibold text-slate-900">{{ s.n }} <span class="text-sm font-normal text-slate-500">eventos</span></p>
+    <p class="mt-2 text-xs text-slate-500">Último: {{ s.last|date:"d/m/Y H:i" }}</p>
+    {% if s.top %}<p class="mt-3 text-xs text-slate-600">Mais ativos: {% for t in s.top %}{{ t.username }} ({{ t.n }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  </a>
+  {% empty %}<p class="text-sm text-slate-500">Sem eventos.</p>{% endfor %}
+</div>
+{% else %}
+<form method="get" class="mb-5 grid gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Pesquisar…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="module" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os módulos</option>{% for k, n in module_choices %}<option value="{{ k }}" {% if f.module == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <select name="user" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os utilizadores</option>{% for u in users %}<option value="{{ u }}" {% if f.user == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select>
+  <select name="action" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todas as ações</option>{% for a in action_choices %}<option value="{{ a }}" {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <input type="date" name="from" value="{{ f.from }}" title="Desde" class="block w-full rounded-lg border-slate-300 text-sm">
+  <div class="flex gap-2"><input type="date" name="to" value="{{ f.to }}" title="Até" class="block w-full rounded-lg border-slate-300 text-sm"><button class="btn-secondary" type="submit">Filtrar</button></div>
 </form>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
 <table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Data</th><th class="th">Utilizador</th><th class="th">Ação</th><th class="th">Alvo</th><th class="th">Detalhe</th><th class="th">IP</th></tr></thead>
+  <thead class="bg-slate-50"><tr><th class="th">Data</th><th class="th">Módulo</th><th class="th">Utilizador</th><th class="th">Ação</th><th class="th">Alvo</th><th class="th">Detalhe</th><th class="th">IP</th></tr></thead>
   <tbody class="divide-y divide-slate-100">
   {% for e in page %}
     <tr>
       <td class="td whitespace-nowrap">{{ e.created_at|date:"d/m/Y H:i" }}</td>
+      <td class="td">{{ e.module_name }}</td>
       <td class="td">{{ e.username|default:"—" }}</td>
       <td class="td"><span class="badge-slate">{{ e.action }}</span></td>
       <td class="td font-medium text-slate-900">{{ e.target }}</td>
@@ -20,13 +48,13 @@
       <td class="td font-mono text-xs">{{ e.ip_address|default:"" }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">Sem eventos.</td></tr>
+    <tr><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Sem eventos.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
 {% if page.paginator.num_pages > 1 %}
 <div class="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
-  <span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+  <span>Página {{ page.number }} de {{ page.paginator.num_pages }} · {{ page.paginator.count }} eventos</span>
   <div class="flex gap-2">
     {% if page.has_previous %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.previous_page_number }}">Anterior</a>{% endif %}
     {% if page.has_next %}<a class="btn-secondary" href="?{% if keep %}{{ keep }}&{% endif %}page={{ page.next_page_number }}">Seguinte</a>{% endif %}
@@ -34,4 +62,5 @@
 </div>
 {% endif %}
 </div>
+{% endif %}
 {% endblock %}

@@ -22,7 +22,7 @@ def validate_upload(uploaded, site: SiteSettings):
     return name
 
 
-def sign_upload(uploaded, user, certificate: SigningCertificate, via_api: bool):
+def sign_upload(uploaded, user, certificate: SigningCertificate, via_api: bool, ip=None):
     """Assina o ficheiro e devolve (nome, bytes assinados, sha256). Regista sempre auditoria."""
     site = SiteSettings.load()
     if not certificate.usable_by(user):
@@ -44,11 +44,20 @@ def sign_upload(uploaded, user, certificate: SigningCertificate, via_api: bool):
         except signer.SigningError as exc:
             record.status, record.error = SigningRequest.Status.FAILED, str(exc)
             record.save()
+            _audit(user, "file_sign_failed", record, ip, str(exc)[:300])
             raise
         record.sha256_signed = signer.sha256_file(path)
         record.status = SigningRequest.Status.OK
         record.save()
+        _audit(user, "file_signed", record, ip)
         return name, path.read_bytes(), record.sha256_signed
+
+
+def _audit(user, action, record, ip, error=""):
+    from portal.audit import record_event
+
+    detail = f"{record.certificate.name} · {'API' if record.via_api else 'web'} · sha256 {record.sha256_original[:16]}"
+    record_event(user, action, record.filename, f"{detail} · {error}" if error else detail, ip, module="certhub")
 
 
 def test_signing(certificate: SigningCertificate) -> str:

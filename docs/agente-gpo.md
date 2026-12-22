@@ -8,11 +8,14 @@ O script é `scripts/windows/Instalar-Agente-WMA.ps1`.
 
 ## Como funciona
 
-1. O pacote do fornecedor (`WMA_Installation_Bundle.zip`) fica numa **partilha só de leitura**.
+1. Os pacotes do fornecedor ficam numa **partilha só de leitura**: `WMA_Installation_Bundle.zip` (agente base, para todos)
+   e `WindowsMonitoringExtendAgent.zip` (componente do IIS, só para servidores com IIS).
 2. Uma GPO manda cada computador do grupo correr o script, como **SISTEMA**.
 3. O script vê a versão do agente instalada. Se falta ou é antiga, copia o pacote para `C:\ProgramData\WMA\staging`
    (pasta só de administradores), **confirma o hash SHA-256**, extrai e corre o instalador do fornecedor.
-4. Regista tudo em `C:\ProgramData\WMA\instalacao.log`.
+4. **Só se o computador tiver IIS** (serviço `W3SVC`) e o agente base já estiver instalado, repete o mesmo processo para o
+   pacote do IIS. A marca de «já instalado» é o hash do zip, guardado em `C:\ProgramData\WMA\iis_instalado.txt`.
+5. Regista tudo em `C:\ProgramData\WMA\instalacao.log`.
 
 Se a partilha não estiver acessível (computador fora da rede da empresa), o script regista e sai sem erro;
 tenta outra vez no arranque seguinte.
@@ -23,7 +26,7 @@ Num servidor de ficheiros (nunca num controlador de domínio nem na pasta de um 
 
 - Pasta `D:\Agente`, partilhada como `Agente$`.
 - Permissões de partilha **e** NTFS: **só leitura** para `Domain Computers`; **escrita só** para o grupo de administração.
-- Dentro: apenas `WMA_Installation_Bundle.zip`.
+- Dentro: apenas `WMA_Installation_Bundle.zip` e `WindowsMonitoringExtendAgent.zip`.
 
 Quem puder escrever aqui pode pôr código a correr como SISTEMA em todos os computadores. O hash fixado no script é a segunda proteção.
 
@@ -38,12 +41,15 @@ Abra `Instalar-Agente-WMA.ps1` e preencha a secção **AJUSTAR**:
 | `$HashPacote` | `Get-FileHash .\WMA_Installation_Bundle.zip -Algorithm SHA256` (da cópia que reviu) |
 | `$VersaoAlvo` | versão do agente, conteúdo de `WindowsMonitoringAgent_Version.txt` dentro do pacote |
 | `$Instalador` | `WindowsMonitoringAgentInstallation.ps1` |
-| `$ConfigurarIIS` | `$false` até validar a parte do IIS (ver abaixo) |
+| `$InstalarPacoteIIS` | `$true` para instalar o pacote do IIS nos servidores com IIS |
+| `$PacoteIIS` / `$HashPacoteIIS` / `$InstaladorIIS` | `WindowsMonitoringExtendAgent.zip`, o seu SHA-256, e `WindowsMonitoringExtendedAgentInstallation.ps1` |
+| `$ConfigurarIIS` | `$false` (regra extra de rastreio, por validar; ver secção 7) |
 
 Leia primeiro o instalador do fornecedor e confirme o que ele altera.
 **Não ponha palavras-passe nem chaves no script**: a pasta da GPO é legível por todos os utilizadores do domínio.
 
 Para **atualizar** o agente mais tarde: troque o `.zip` na partilha e altere `$VersaoAlvo` e `$HashPacote` no script da GPO.
+No pacote do IIS basta alterar `$HashPacoteIIS`: o hash novo faz o script voltar a instalar.
 
 ## 3. Criar o grupo e a GPO
 
@@ -110,15 +116,17 @@ A instalação não descarrega nada (o instalador do fornecedor não tem endere�
 Veja o destino no ficheiro de configuração do agente e teste com `Test-NetConnection NOME -Port PORTA`.
 Se falhar, abra uma regra de saída **só para esses computadores e só para esse destino e porta**.
 
-## 7. Parte do IIS (opcional, `$ConfigurarIIS = $true`)
+## 7. Parte do IIS
 
-Liga o *Failed Request Tracing* em cada site (todos os conteúdos, códigos 401-999, *Verbosity* Warning, pasta por defeito).
-Só em servidores com IIS. **Ainda por validar**; antes de a ativar, tire duas dúvidas ao fornecedor:
+- O **pacote do IIS** (`WindowsMonitoringExtendAgent`) instala-se pelo mesmo processo, só onde há IIS, depois do agente base.
+  Confirme no piloto que o instalador corre sozinho, sem janelas nem perguntas (por GPO corre sem ninguém a ver).
+- O documento do fornecedor também pede o **Failed Request Tracing** em cada site. Se o instalador do IIS não o configurar,
+  pode ativar `$ConfigurarIIS = $true` (regra: todos os conteúdos, códigos 401-999, *Verbosity* Warning, pasta por defeito).
+  Essa regra **ainda não foi validada**; antes, tire duas dúvidas ao fornecedor:
+  - *Verbosity*: o texto do documento diz Warning, a imagem mostra Verbose.
+  - O `iis.yml` lê `*.log`, mas o IIS grava estes rastreios em `.xml`.
 
-- *Verbosity*: o texto do documento diz Warning, a imagem mostra Verbose.
-- O `iis.yml` lê `*.log`, mas o IIS grava estes rastreios em `.xml`.
-
-Experimente num servidor e confirme a regra no IIS Manager (*Failed Request Tracing Rules*).
+Experimente num servidor com IIS e confirme a regra no IIS Manager (*Failed Request Tracing Rules*).
 
 ## 8. Desfazer
 

@@ -9,9 +9,12 @@
   3. Copia o pacote .zip da partilha para uma pasta local só de administradores.
   4. CONFIRMA O HASH SHA-256 do pacote. Se não coincidir, não instala nada.
   5. Extrai o pacote (com proteção contra caminhos maliciosos no zip) e corre o instalador do fornecedor.
-  6. Regista tudo em C:\ProgramData\WMA\instalacao.log.
+  6. SÓ EM SERVIDORES COM IIS: depois do agente base, instala também o pacote do IIS (WindowsMonitoringExtendAgent),
+     pelo mesmo processo. A marca de «já instalado» é o hash do zip (C:\ProgramData\WMA\iis_instalado.txt).
+  7. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
-  Para atualizar o agente: substituir o .zip na partilha e alterar $VersaoAlvo e $HashPacote neste script.
+  Para atualizar o agente: substituir o .zip na partilha e alterar $VersaoAlvo e $HashPacote neste script
+  (no pacote do IIS, só o $HashPacoteIIS).
   Assim, uma troca do ficheiro na partilha, sem alteração deste script na GPO, nunca é instalada.
 
   NAO TESTADO num Windows real: experimentar primeiro num servidor de teste (ver docs/agente-gpo.md).
@@ -24,7 +27,15 @@ $Pacote        = "WMA_Installation_Bundle.zip"         # nome do .zip dentro da 
 $HashPacote    = "COLE_AQUI_O_SHA256_DO_PACOTE"        # Get-FileHash .\WMA_Installation_Bundle.zip -Algorithm SHA256
 $VersaoAlvo    = "0.0.0"                               # versão do agente dentro do pacote (ficheiro WindowsMonitoringAgent_Version.txt)
 $Instalador    = "WindowsMonitoringAgentInstallation.ps1"   # nome do instalador dentro do pacote
-$ConfigurarIIS = $false                                # $true só depois de ler a parte do IIS e a validar num servidor de teste
+
+# Pacote do IIS (WindowsMonitoringExtendAgent): só é instalado em servidores com IIS
+$InstalarPacoteIIS = $true
+$PacoteIIS         = "WindowsMonitoringExtendAgent.zip"
+$HashPacoteIIS     = "COLE_AQUI_O_SHA256_DO_PACOTE_IIS"
+$InstaladorIIS     = "WindowsMonitoringExtendedAgentInstallation.ps1"
+
+# Regra de rastreio de pedidos falhados no IIS (opção extra, ainda por validar): deixar $false se o pacote do IIS já tratar disto
+$ConfigurarIIS = $false
 # ====================================================
 
 $ErrorActionPreference = "Stop"
@@ -32,6 +43,7 @@ $ErrorActionPreference = "Stop"
 $Base     = Join-Path $env:ProgramData "WMA"
 $Staging  = Join-Path $Base "staging"
 $LogFile  = Join-Path $Base "instalacao.log"
+$MarcaIIS = Join-Path $Base "iis_instalado.txt"
 $FicheiroVersaoLocal = Join-Path $env:ProgramFiles "WindowsMonitoringAgent\WindowsMonitoringAgent_Version.txt"
 
 function Protect-Folder {
@@ -81,54 +93,95 @@ function Get-VersaoLocal {
     try { return [version](Get-Content -Path $FicheiroVersaoLocal -TotalCount 1).Trim() } catch { return $null }
 }
 
-function Install-Agente {
-    $zipPartilha = Join-Path $Partilha $Pacote
+function Install-Pacote {
+    # Copia o zip da partilha, confirma o hash, extrai e corre o instalador. Devolve $true só se tudo correu bem.
+    param([string]$Nome, [string]$Zip, [string]$Hash, [string]$NomeInstalador)
+
+    $zipPartilha = Join-Path $Partilha $Zip
     if (-not (Test-Path $zipPartilha)) {
-        Write-Log "Pacote não acessível em $zipPartilha (sem rede ou sem permissão). Nova tentativa no próximo arranque."
-        return
+        Write-Log "[$Nome] Pacote não acessível em $zipPartilha (sem rede ou sem permissão). Nova tentativa no próximo arranque."
+        return $false
     }
 
     # Pasta de trabalho limpa e protegida
     if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging }
     Protect-Folder $Staging
-    $zipLocal = Join-Path $Staging $Pacote
+    $zipLocal = Join-Path $Staging $Zip
     $destino  = Join-Path $Staging "pacote"
 
     try {
         Copy-Item -Path $zipPartilha -Destination $zipLocal -Force
-        Write-Log "Pacote copiado para a pasta local."
+        Write-Log "[$Nome] Pacote copiado para a pasta local."
 
         $hashReal = (Get-FileHash -Path $zipLocal -Algorithm SHA256).Hash
-        if ($hashReal -ne $HashPacote.Trim().ToUpper()) {
-            Write-Log "ERRO: o hash do pacote NÃO coincide (obtido $hashReal). Instalação cancelada."
-            return
+        if ($hashReal -ne $Hash.Trim().ToUpper()) {
+            Write-Log "[$Nome] ERRO: o hash do pacote NÃO coincide (obtido $hashReal). Instalação cancelada."
+            return $false
         }
-        Write-Log "Hash do pacote confirmado."
+        Write-Log "[$Nome] Hash do pacote confirmado."
 
         Expand-ZipSeguro -ZipPath $zipLocal -Destino $destino
-        $inst = Get-ChildItem -Path $destino -Recurse -File -Filter $Instalador | Select-Object -First 1
+        $inst = Get-ChildItem -Path $destino -Recurse -File -Filter $NomeInstalador | Select-Object -First 1
         if (-not $inst) {
-            Write-Log "ERRO: o instalador $Instalador não existe dentro do pacote."
-            return
+            Write-Log "[$Nome] ERRO: o instalador $NomeInstalador não existe dentro do pacote."
+            return $false
         }
 
-        Write-Log "A correr o instalador do fornecedor."
+        Write-Log "[$Nome] A correr o instalador do fornecedor."
         $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         $proc = Start-Process -FilePath $ps -WorkingDirectory $inst.DirectoryName -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $inst.FullName + '"'))
         if ($proc.ExitCode -ne 0) {
-            Write-Log "ERRO: o instalador terminou com o código $($proc.ExitCode)."
-            return
+            Write-Log "[$Nome] ERRO: o instalador terminou com o código $($proc.ExitCode)."
+            return $false
         }
-
-        $v = Get-VersaoLocal
-        if ($v -and $v -ge [version]$VersaoAlvo) {
-            Write-Log "Agente instalado. Versão $v."
-        } else {
-            Write-Log "AVISO: o instalador terminou sem erro, mas a versão local é '$v' (esperada $VersaoAlvo). Confirmar manualmente."
-        }
+        Write-Log "[$Nome] Instalador terminou sem erros."
+        return $true
     } finally {
         if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging -ErrorAction SilentlyContinue }
+    }
+}
+
+function Install-AgenteBase {
+    $local = Get-VersaoLocal
+    if ($local -and $local -ge [version]$VersaoAlvo) {
+        Write-Log "[Agente] Já na versão $local (alvo $VersaoAlvo). Nada a instalar."
+        return
+    }
+    if ($local) { Write-Log "[Agente] Versão local $local inferior a ${VersaoAlvo}: atualização." } else { Write-Log "[Agente] Não instalado: instalação." }
+    if (Install-Pacote -Nome "Agente" -Zip $Pacote -Hash $HashPacote -NomeInstalador $Instalador) {
+        $v = Get-VersaoLocal
+        if ($v -and $v -ge [version]$VersaoAlvo) {
+            Write-Log "[Agente] Instalado. Versão $v."
+        } else {
+            Write-Log "[Agente] AVISO: o instalador terminou sem erro, mas a versão local é '$v' (esperada $VersaoAlvo). Confirmar manualmente."
+        }
+    }
+}
+
+function Test-TemIIS {
+    # Serviço do IIS (World Wide Web Publishing). Funciona em qualquer Windows, sem módulos extra.
+    return [bool](Get-Service -Name W3SVC -ErrorAction SilentlyContinue)
+}
+
+function Install-PacoteIIS {
+    if (-not (Test-TemIIS)) { return }   # sem IIS: este pacote não se aplica
+    if (-not (Get-VersaoLocal)) {
+        Write-Log "[IIS] O agente base ainda não está instalado: o pacote do IIS fica para a próxima execução."
+        return
+    }
+    if ($HashPacoteIIS -like "COLE_AQUI*") {
+        Write-Log "[IIS] ERRO: HashPacoteIIS por configurar."
+        return
+    }
+    $esperado = $HashPacoteIIS.Trim().ToUpper()
+    if ((Test-Path $MarcaIIS) -and ((Get-Content -Path $MarcaIIS -TotalCount 1).Trim().ToUpper() -eq $esperado)) {
+        Write-Log "[IIS] Pacote do IIS já instalado (mesmo hash). Nada a fazer."
+        return
+    }
+    if (Install-Pacote -Nome "IIS" -Zip $PacoteIIS -Hash $HashPacoteIIS -NomeInstalador $InstaladorIIS) {
+        Set-Content -Path $MarcaIIS -Value $esperado
+        Write-Log "[IIS] Pacote do IIS instalado."
     }
 }
 
@@ -173,12 +226,9 @@ try {
         exit 1
     }
 
-    $local = Get-VersaoLocal
-    if ($local -and $local -ge [version]$VersaoAlvo) {
-        Write-Log "Agente já na versão $local (alvo $VersaoAlvo). Nada a instalar."
-    } else {
-        if ($local) { Write-Log "Versão local $local inferior a ${VersaoAlvo}: atualização." } else { Write-Log "Agente não instalado: instalação." }
-        Install-Agente
+    Install-AgenteBase
+    if ($InstalarPacoteIIS) {
+        try { Install-PacoteIIS } catch { Write-Log "ERRO no pacote do IIS: $($_.Exception.Message)" }
     }
 
     if ($ConfigurarIIS) {

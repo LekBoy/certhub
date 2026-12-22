@@ -97,6 +97,18 @@ Quem estiver sempre em teletrabalho sem VPN no arranque não recebe o agente por
 
 ## 5. Piloto
 
+**Teste prévio no seu PC, sem instalar nada** (PowerShell como administrador, com o script já preenchido):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Instalar-Agente-WMA.ps1 -Simular
+```
+
+O `-Simular` copia o pacote, confirma o hash, extrai e encontra o instalador, mas **não o corre**. Para testar com uma pasta local
+em vez da partilha, junte `-PartilhaAlternativa C:\TestePartilha`. Veja o resultado em `C:\ProgramData\WMA\instalacao.log`
+(procure «SIMULAÇÃO OK»). Com a GPO não se passa nenhum parâmetro, por isso a GPO instala sempre a sério.
+
+**Piloto na GPO**, no computador de teste (já no grupo):
+
 No computador de teste (já no grupo):
 
 ```powershell

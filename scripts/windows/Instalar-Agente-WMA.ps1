@@ -21,6 +21,13 @@
   Não pôr palavras-passe nem chaves neste ficheiro: a pasta da GPO (SYSVOL) é legível por todos os utilizadores do domínio.
 #>
 
+param(
+    # Teste: faz tudo (copia, confirma o hash, extrai, procura o instalador) mas NÃO corre os instaladores nem grava marcas.
+    [switch]$Simular,
+    # Teste: usar outra pasta em vez de $Partilha (por exemplo uma pasta local com os zips).
+    [string]$PartilhaAlternativa
+)
+
 # ===================== AJUSTAR =====================
 $Partilha      = "\\SERVIDORFICHEIROS\Agente$"        # partilha só de leitura para Domain Computers
 $Pacote        = "WMA_Installation_Bundle.zip"         # nome do .zip dentro da partilha
@@ -39,6 +46,7 @@ $ConfigurarIIS = $false
 # ====================================================
 
 $ErrorActionPreference = "Stop"
+if ($PartilhaAlternativa) { $Partilha = $PartilhaAlternativa }
 
 $Base     = Join-Path $env:ProgramData "WMA"
 $Staging  = Join-Path $Base "staging"
@@ -127,6 +135,10 @@ function Install-Pacote {
             return $false
         }
 
+        if ($Simular) {
+            Write-Log "[$Nome] SIMULAÇÃO OK: pacote copiado, hash confirmado, instalador encontrado em $($inst.FullName). Não foi instalado nada."
+            return $false
+        }
         Write-Log "[$Nome] A correr o instalador do fornecedor."
         $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         $proc = Start-Process -FilePath $ps -WorkingDirectory $inst.DirectoryName -Wait -PassThru -WindowStyle Hidden `

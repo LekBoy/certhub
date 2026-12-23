@@ -140,6 +140,29 @@ Se falhar, abra uma regra de saída **só para esses computadores e só para ess
 
 Experimente num servidor com IIS e confirme a regra no IIS Manager (*Failed Request Tracing Rules*).
 
-## 8. Desfazer
+## 8. Problemas que já encontrámos
 
-Retirar a GPO **não desinstala** o agente. Peça ao fornecedor o procedimento de desinstalação e guarde-o.
+| Sintoma | Causa e solução |
+|---|---|
+| *Show Files* dá «Windows cannot access ... Startup» | O Explorador abre sem elevação. Abra o `gpmc.msc` **a partir de um PowerShell elevado** e copie o script para a pasta da GPO pela consola (`Copy-Item`). `whoami /groups` com «Group used for deny only» em *Domain Admins* = janela sem elevação |
+| O script não corre no arranque; o evento «Startup script concluído» dura **0 segundos** | O `psscripts.ini` da GPO aponta para um caminho local do controlador (`C:\Windows\SYSVOL\...`). No *Edit…* da entrada, use o **caminho de rede completo** `\\bca.ad\SysVol\bca.ad\Policies\{GUID}\Machine\Scripts\Startup\Instalar-Agente-WMA.ps1`. Verifique com `Get-Content \\bca.ad\SysVol\bca.ad\Policies\{GUID}\Machine\Scripts\psscripts.ini` |
+| `gpresult` diz «Not Applied (Unknown Reason)» | O computador ainda não sabe que está no grupo: `klist -li 0x3e7 purge` e `gpupdate /force`, ou reinicie |
+| O script entrou no separador errado | Tem de estar em *Startup → **PowerShell Scripts***, e não em *Scripts* (esse é para `.bat`) |
+| `$Partilha = "V:\..."` | Unidades mapeadas não existem para a conta de sistema. Use sempre caminho de rede |
+| A janela do PC diz «running scripts is disabled» | Política `Restricted`. Corra com `powershell -ExecutionPolicy Bypass -File ...` |
+| `$VersaoAlvo` diferente da versão que o agente escreve | O script reinstala em **todos** os arranques. Tem de ser igual ao conteúdo de `WindowsMonitoringAgent_Version.txt` |
+
+Teste sem reiniciar (como a GPO, mas só o script, não a entrega): tarefa agendada como SISTEMA com `schtasks /create ... /ru SYSTEM`, correr com `/run` e apagar no fim.
+Atenção: se o ficheiro for a versão antiga do script (sem `param(`), o `-Simular` é ignorado e instala-se a sério.
+
+## 9. Desfazer
+
+Retirar a GPO **não desinstala** o agente. O pacote traz o script de desinstalação do fornecedor:
+
+```powershell
+cd <pacote>\WindowsMonitoringAgent
+powershell -ExecutionPolicy Bypass -File .\Uninstall-Monitoring-Service.ps1   # leia-o antes de correr
+```
+Depois reinicie: o serviço pode ficar «marcado para apagar» até lá. Confirme que `Get-Service WindowsMonitoringAgent` e a pasta
+`C:\Program Files\WindowsMonitoringAgent` já não existem (se o serviço persistir: `sc.exe delete WindowsMonitoringAgent`).
+Sem o ficheiro `WindowsMonitoringAgent_Version.txt`, o script volta a instalar no arranque seguinte.

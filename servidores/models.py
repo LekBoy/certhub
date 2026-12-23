@@ -6,6 +6,30 @@ from django.db import models
 from django.utils import timezone
 
 
+STALE_DAYS = 3  # sem contacto há mais do que isto = «sem contacto»
+
+STATUSES = [  # (código, rótulo, classe do distintivo)
+    ("ok", "Em dia", "badge-green"),
+    ("stopped", "Serviço parado", "badge-red"),
+    ("stale", "Sem contacto", "badge-amber"),
+    ("no_agent", "Sem agente", "badge-red"),
+    ("never", "Nunca reportou", "badge-slate"),
+]
+
+
+def status_filters(now=None) -> dict:
+    """Condições (exclusivas) de cada estado, para filtrar e contar na base de dados."""
+    cutoff = (now or timezone.now()) - timedelta(days=STALE_DAYS)
+    fresh = models.Q(last_report__gte=cutoff)
+    return {
+        "never": models.Q(last_report__isnull=True),
+        "stale": models.Q(last_report__lt=cutoff),
+        "no_agent": fresh & models.Q(agent_installed=False),
+        "stopped": fresh & models.Q(agent_installed=True, agent_running=False),
+        "ok": fresh & models.Q(agent_installed=True, agent_running=True),
+    }
+
+
 class Server(models.Model):
     """Servidor esperado (lista importada do AD). Só estes podem enviar relatórios."""
 
@@ -32,6 +56,28 @@ class Server(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def status(self) -> str:
+        if self.last_report is None:
+            return "never"
+        if self.last_report < timezone.now() - timedelta(days=STALE_DAYS):
+            return "stale"
+        if not self.agent_installed:
+            return "no_agent"
+        return "ok" if self.agent_running else "stopped"
+
+    @property
+    def status_label(self) -> str:
+        return next(label for code, label, _ in STATUSES if code == self.status)
+
+    @property
+    def status_class(self) -> str:
+        return next(css for code, _, css in STATUSES if code == self.status)
+
+    @property
+    def days_since_report(self):
+        return None if self.last_report is None else (timezone.now() - self.last_report).days
 
     def save(self, *args, **kwargs):
         self.name = self.name.strip().lower()
@@ -93,6 +139,12 @@ class InstalledProgram(models.Model):
 
     def __str__(self):
         return f"{self.name} {self.version}".strip()
+
+    @property
+    def install_date_display(self) -> str:
+        """O Windows guarda AAAAMMDD; mostra DD/MM/AAAA (outros formatos ficam como vêm)."""
+        d = self.install_date
+        return f"{d[6:8]}/{d[4:6]}/{d[:4]}" if len(d) == 8 and d.isdigit() else d
 
 
 class ProgramChange(models.Model):

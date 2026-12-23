@@ -1,7 +1,10 @@
+import csv
+from datetime import timedelta
+
 from django.contrib import messages
 from django.db.models import Count, Q
-from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.utils import timezone
@@ -14,7 +17,7 @@ from portal.permissions import perm_required
 
 from . import importer, reports
 from .forms import ServerForm
-from .models import ReportToken, Server
+from .models import InstalledProgram, ProgramChange, ReportToken, Server, STATUSES, STALE_DAYS, status_filters
 
 MODULE = "servidores"
 
@@ -69,16 +72,101 @@ def report_api(request):
     return JsonResponse({"ok": True, "changes": counts})
 
 
-@perm_required("servidores.view_server")
+VIEW = "servidores.view_server"
+RECENT_DAYS = 30
+
+
+def _csv_safe(value):
+    value = "" if value is None else str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+@perm_required(VIEW)
 def server_list(request):
-    qs = Server.objects.filter(is_active=True).annotate(
-        n_programs=Count("programs", filter=Q(programs__removed_at__isnull=True))).order_by("name")
+    now = timezone.now()
+    recent = now - timedelta(days=RECENT_DAYS)
+    filters = status_filters(now)
+    base = Server.objects.filter(is_active=True)
+    counts = base.aggregate(total=Count("pk"), **{k: Count("pk", filter=q) for k, q in filters.items()})
+    qs = base.annotate(
+        n_programs=Count("programs", filter=Q(programs__removed_at__isnull=True), distinct=True),
+        n_changes=Count("changes", filter=Q(changes__at__gte=recent), distinct=True),
+    ).order_by("name")
     q = request.GET.get("q", "").strip()
+    status = request.GET.get("status", "")
+    iis = request.GET.get("iis", "")
+    os_name = request.GET.get("os", "")
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(ip_address__startswith=q))
+    if status in filters:
+        qs = qs.filter(filters[status])
+    if iis in ("yes", "no"):
+        qs = qs.filter(has_iis=iis == "yes")
+    if os_name:
+        qs = qs.filter(os=os_name)
     page, keep = paginate(request, qs)
-    return render(request, "servidores/list.html", {"servers": page, "page": page, "keep": keep, "q": q,
-                                                     "total": Server.objects.filter(is_active=True).count()})
+    systems = sorted(set(base.exclude(os="").values_list("os", flat=True)))
+    cards = [("", "Total", counts["total"], "text-slate-900")] + [
+        (code, label, counts[code], {"ok": "text-emerald-600", "never": "text-slate-900"}.get(code, "text-red-600" if counts[code] else "text-slate-900"))
+        for code, label, _ in STATUSES]
+    return render(request, "servidores/list.html", {
+        "servers": page, "page": page, "keep": keep, "total": counts["total"], "cards": cards, "statuses": STATUSES,
+        "systems": systems, "filters": {"q": q, "status": status, "iis": iis, "os": os_name}, "stale_days": STALE_DAYS})
+
+
+def _programs(server, request):
+    qs = server.programs.all()
+    q = request.GET.get("q", "").strip()
+    scope = request.GET.get("scope", "")
+    removed = request.GET.get("removed") == "1"
+    if not removed:
+        qs = qs.filter(removed_at__isnull=True)
+    if q:
+        qs = qs.filter(Q(name__icontains=q) | Q(publisher__icontains=q) | Q(version__istartswith=q))
+    if scope in InstalledProgram.Scope.values:
+        qs = qs.filter(scope=scope)
+    return qs.order_by("name"), {"q": q, "scope": scope, "removed": removed}
+
+
+@perm_required(VIEW)
+def server_detail(request, pk):
+    server = get_object_or_404(Server, pk=pk, is_active=True)
+    tab = request.GET.get("tab", "programs")
+    tab = tab if tab in ("programs", "changes", "info") else "programs"
+    recent = timezone.now() - timedelta(days=RECENT_DAYS)
+    ctx = {"server": server, "tab": tab, "recent_days": RECENT_DAYS,
+           "n_programs": server.programs.filter(removed_at__isnull=True).count(),
+           "n_changes": server.changes.filter(at__gte=recent).count()}
+    if tab == "programs":
+        qs, f = _programs(server, request)
+        changes = server.changes.filter(at__gte=recent)
+        new = set(changes.filter(kind=ProgramChange.Kind.INSTALLED).values_list("name", flat=True))
+        updated = set(changes.filter(kind=ProgramChange.Kind.UPDATED).values_list("name", flat=True))
+        page, keep = paginate(request, qs, per_page=50)
+        for p in page:
+            p.tag = "new" if p.name in new else "updated" if p.name in updated else ""
+        ctx.update(page=page, keep=keep, filters=f)
+    elif tab == "changes":
+        page, keep = paginate(request, server.changes.all(), per_page=50)
+        ctx.update(page=page, keep=keep)
+    return render(request, "servidores/detail.html", ctx)
+
+
+@perm_required(VIEW)
+def server_programs_export(request, pk):
+    server = get_object_or_404(Server, pk=pk, is_active=True)
+    qs, _ = _programs(server, request)
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="programas-{server.name}.csv"'
+    resp.write("\ufeff")  # Excel reconhece UTF-8
+    w = csv.writer(resp, delimiter=";")
+    w.writerow(["Servidor", "Programa", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Visto pela 1.ª vez", "Removido em"])
+    for p in qs:
+        w.writerow([_csv_safe(x) for x in (
+            server.name, p.name, p.version, p.publisher, p.install_date, p.get_scope_display(),
+            timezone.localtime(p.first_seen).strftime("%Y-%m-%d"),
+            timezone.localtime(p.removed_at).strftime("%Y-%m-%d") if p.removed_at else "")])
+    return resp
 
 
 @perm_required("servidores.manage_servers")

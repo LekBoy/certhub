@@ -259,3 +259,92 @@ class AddServerTests(TestCase):
         self.client.force_login(make_user("v", "access_servidores", "view_server"))
         self.assertEqual(self.client.get("/servidores/add/").status_code, 403)
         self.assertEqual(self.client.post("/servidores/add/", {"name": "x1"}).status_code, 403)
+
+
+class StatusTests(TestCase):
+    def make(self, name, **kw):
+        return Server.objects.create(name=name, **kw)
+
+    def test_each_status(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        now = timezone.now()
+        s = {
+            "never": self.make("a"),
+            "stale": self.make("b", last_report=now - timedelta(days=5), agent_installed=True, agent_running=True),
+            "no_agent": self.make("c", last_report=now),
+            "stopped": self.make("d", last_report=now, agent_installed=True, agent_running=False),
+            "ok": self.make("e", last_report=now, agent_installed=True, agent_running=True),
+        }
+        from .models import status_filters
+
+        filters = status_filters()
+        for code, server in s.items():
+            self.assertEqual(server.status, code)
+            self.assertEqual(list(Server.objects.filter(filters[code])), [server], code)  # exclusivas
+
+
+class ListAndDetailTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+
+        self.user = make_user("v", "access_servidores", "view_server")
+        self.client.force_login(self.user)
+        now = timezone.now()
+        self.a = Server.objects.create(name="srv01", ip_address="10.0.0.5", os="Windows Server 2022", last_report=now,
+                                       agent_installed=True, agent_running=True, agent_version="1.0.0", has_iis=True)
+        self.b = Server.objects.create(name="srv02", os="Windows Server 2019")
+        InstalledProgram.objects.create(server=self.a, name="7-Zip", version="23.01", last_seen=now)
+        InstalledProgram.objects.create(server=self.a, name="Notepad++", version="8.5", scope="user", last_seen=now)
+        InstalledProgram.objects.create(server=self.a, name="Velho", version="1", last_seen=now, removed_at=now)
+        ProgramChange.objects.create(server=self.a, name="7-Zip", kind="installed", new_version="23.01")
+        ProgramChange.objects.create(server=self.a, name="Notepad++", kind="updated", old_version="8.4", new_version="8.5")
+
+    def test_list_cards_and_filters(self):
+        r = self.client.get("/servidores/")
+        cards = {code: n for code, _, n, _ in r.context["cards"]}
+        self.assertEqual((cards[""], cards["ok"], cards["never"]), (2, 1, 1))
+        self.assertEqual([s.name for s in self.client.get("/servidores/?status=never").context["servers"]], ["srv02"])
+        self.assertEqual([s.name for s in self.client.get("/servidores/?iis=yes").context["servers"]], ["srv01"])
+        self.assertEqual([s.name for s in self.client.get("/servidores/?os=Windows Server 2019").context["servers"]], ["srv02"])
+        self.assertEqual([s.name for s in self.client.get("/servidores/?q=10.0.0").context["servers"]], ["srv01"])
+        row = self.client.get("/servidores/").context["servers"][0]
+        self.assertEqual((row.n_programs, row.n_changes), (2, 2))  # sem multiplicar pelos joins
+
+    def test_detail_programs_hide_removed_and_tag_changes(self):
+        r = self.client.get(f"/servidores/{self.a.pk}/")
+        names = {p.name: p.tag for p in r.context["page"]}
+        self.assertEqual(names, {"7-Zip": "new", "Notepad++": "updated"})
+        self.assertIn("Velho", [p.name for p in self.client.get(f"/servidores/{self.a.pk}/?removed=1").context["page"]])
+        self.assertEqual([p.name for p in self.client.get(f"/servidores/{self.a.pk}/?scope=user").context["page"]], ["Notepad++"])
+        self.assertEqual([p.name for p in self.client.get(f"/servidores/{self.a.pk}/?q=23.0").context["page"]], ["7-Zip"])
+
+    def test_detail_tabs_render(self):
+        for tab in ("programs", "changes", "info", "lixo"):
+            self.assertEqual(self.client.get(f"/servidores/{self.a.pk}/?tab={tab}").status_code, 200)
+        self.assertContains(self.client.get(f"/servidores/{self.a.pk}/?tab=changes"), "8.4")
+        self.assertEqual(self.client.get("/servidores/9999/").status_code, 404)
+
+    def test_export_csv_escapes_formulas(self):
+        InstalledProgram.objects.create(server=self.a, name="=cmd|' /C calc'!A0", last_seen=self.a.last_report)
+        r = self.client.get(f"/servidores/{self.a.pk}/programs.csv")
+        text = r.content.decode("utf-8-sig")
+        self.assertIn("7-Zip", text)
+        self.assertIn("'=cmd", text)
+        self.assertNotIn("Velho", text)
+        self.assertIn("programas-srv01.csv", r["Content-Disposition"])
+
+    def test_views_need_permission(self):
+        self.client.force_login(make_user("n", "access_servidores"))
+        for url in (f"/servidores/{self.a.pk}/", f"/servidores/{self.a.pk}/programs.csv", "/servidores/"):
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+
+
+class InstallDateTests(TestCase):
+    def test_display(self):
+        p = InstalledProgram(install_date="20261201")
+        self.assertEqual(p.install_date_display, "01/12/2026")
+        self.assertEqual(InstalledProgram(install_date="1 Dez").install_date_display, "1 Dez")
+        self.assertEqual(InstalledProgram(install_date="").install_date_display, "")

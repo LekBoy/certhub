@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ server.name }}{% endblock %}
+{% block heading %}{{ server.name }}{% endblock %}
+{% block actions %}<a href="{% url 'servidores:list' %}" class="btn-secondary">Voltar</a>{% endblock %}
+{% block content %}
+<section class="card mb-6 p-5">
+  <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm lg:grid-cols-5">
+    <div><dt class="text-slate-500">Estado</dt><dd class="mt-1"><span class="{{ server.status_class }}">{{ server.status_label }}{% if server.status == "stale" %} há {{ server.days_since_report }} d{% endif %}</span></dd></div>
+    <div><dt class="text-slate-500">Agente</dt><dd class="mt-1 font-medium text-slate-900">{% if server.agent_installed %}{{ server.agent_version|default:"instalado" }}{% if not server.agent_running %} · parado{% endif %}{% else %}não instalado{% endif %}</dd></div>
+    <div><dt class="text-slate-500">Último contacto</dt><dd class="mt-1 font-medium text-slate-900">{% if server.last_report %}{{ server.last_report|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</dd></div>
+    <div><dt class="text-slate-500">IP</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.last_ip|default:server.ip_address|default:"—" }}</dd></div>
+    <div><dt class="text-slate-500">Sistema</dt><dd class="mt-1 text-slate-900">{{ server.os|default:"—" }}{% if server.has_iis %} · IIS{% endif %}</dd></div>
+  </dl>
+</section>
+
+<nav class="mb-4 flex gap-2 border-b border-slate-200 text-sm">
+  <a href="?tab=programs" class="px-4 py-2 {% if tab == 'programs' %}border-b-2 border-brand-500 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">Programas <span class="text-slate-400">{{ n_programs }}</span></a>
+  <a href="?tab=changes" class="px-4 py-2 {% if tab == 'changes' %}border-b-2 border-brand-500 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">Alterações <span class="text-slate-400">{{ n_changes }} em {{ recent_days }} d</span></a>
+  <a href="?tab=info" class="px-4 py-2 {% if tab == 'info' %}border-b-2 border-brand-500 font-semibold text-slate-900{% else %}text-slate-500 hover:text-slate-800{% endif %}">Informação</a>
+</nav>
+
+{% if tab == "programs" %}
+<form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
+  <input type="hidden" name="tab" value="programs">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Programa, fabricante ou versão (começa por)…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:flex-1">
+  <select name="scope" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+    <option value="">Máquina e utilizador</option>
+    <option value="machine" {% if filters.scope == "machine" %}selected{% endif %}>Só máquina</option>
+    <option value="user" {% if filters.scope == "user" %}selected{% endif %}>Só utilizador</option>
+  </select>
+  <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="removed" value="1" {% if filters.removed %}checked{% endif %}> Incluir removidos</label>
+  <button class="btn-secondary" type="submit">Filtrar</button>
+  <a href="{% url 'servidores:programs_export' server.pk %}?{{ keep }}" class="btn-secondary">Exportar CSV</a>
+</form>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Programa</th><th class="th">Versão</th><th class="th">Fabricante</th><th class="th">Instalado em</th><th class="th">Âmbito</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for p in page %}
+    <tr class="{% if p.removed_at %}bg-slate-50 text-slate-400{% endif %}">
+      <td class="td font-medium {% if not p.removed_at %}text-slate-900{% endif %}">{{ p.name }}
+        {% if p.removed_at %}<span class="badge-slate ml-1">removido {{ p.removed_at|date:"d/m/Y" }}</span>
+        {% elif p.tag == "new" %}<span class="badge-green ml-1">novo</span>
+        {% elif p.tag == "updated" %}<span class="badge-amber ml-1">atualizado</span>{% endif %}</td>
+      <td class="td whitespace-nowrap">{{ p.version|default:"—" }}</td>
+      <td class="td">{{ p.publisher|default:"—" }}</td>
+      <td class="td whitespace-nowrap">{{ p.install_date_display|default:"—" }}</td>
+      <td class="td">{{ p.get_scope_display }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">{% if server.last_report %}Nenhum programa corresponde aos filtros.{% else %}Este servidor ainda não enviou nenhum relatório.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with label="programas" %}
+</div>
+
+{% elif tab == "changes" %}
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Quando</th><th class="th">Programa</th><th class="th">O que mudou</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for c in page %}
+    <tr>
+      <td class="td whitespace-nowrap">{{ c.at|date:"d/m/Y H:i" }}</td>
+      <td class="td font-medium text-slate-900">{{ c.name }}</td>
+      <td class="td">{% if c.kind == "installed" %}<span class="badge-green">Instalado</span> {{ c.new_version }}
+        {% elif c.kind == "removed" %}<span class="badge-red">Removido</span> {{ c.old_version }}
+        {% else %}<span class="badge-amber">Versão alterada</span> {{ c.old_version|default:"—" }} → {{ c.new_version|default:"—" }}{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="3" class="px-5 py-12 text-center text-sm text-slate-500">Ainda não há alterações. A 1.ª recolha é a base: só as mudanças seguintes ficam aqui.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with label="alterações" %}
+</div>
+
+{% else %}
+<section class="card p-6"><dl class="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
+  <div><dt class="text-slate-500">Nome</dt><dd class="mt-1 text-slate-900">{{ server.name }}</dd></div>
+  <div><dt class="text-slate-500">IP esperado</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.ip_address|default:"qualquer (não indicado)" }}</dd></div>
+  <div><dt class="text-slate-500">Último IP de origem</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.last_ip|default:"—" }}</dd></div>
+  <div><dt class="text-slate-500">Sistema operativo</dt><dd class="mt-1 text-slate-900">{{ server.os|default:"—" }}</dd></div>
+  <div><dt class="text-slate-500">Agente instalado</dt><dd class="mt-1 text-slate-900">{{ server.agent_installed|yesno:"Sim,Não" }}</dd></div>
+  <div><dt class="text-slate-500">Serviço do agente</dt><dd class="mt-1 text-slate-900">{{ server.agent_running|yesno:"A correr,Parado" }}</dd></div>
+  <div><dt class="text-slate-500">IIS</dt><dd class="mt-1 text-slate-900">{{ server.has_iis|yesno:"Sim,Não" }}</dd></div>
+  <div><dt class="text-slate-500">Na lista desde</dt><dd class="mt-1 text-slate-900">{{ server.created_at|date:"d/m/Y" }}</dd></div>
+</dl></section>
+{% endif %}
+{% endblock %}

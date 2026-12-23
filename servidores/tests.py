@@ -10,7 +10,8 @@ from .models import InstalledProgram, ProgramChange, ReportToken, Server
 URL = "/api/servers/report/"
 
 
-def body(hostname="srv01", programs=(), **extra):
+def body(hostname="srv01", programs=None, **extra):
+    programs = [prog("Base")] if programs is None else programs
     data = {"hostname": hostname, "os": "Windows Server 2022", "agent": {"installed": True, "version": "1.0.0", "running": True},
             "has_iis": False, "programs": list(programs)}
     data.update(extra)
@@ -87,7 +88,8 @@ class ReportApiTests(TestCase):
         self.assertEqual(self.post().status_code, 403)
 
     def test_bad_payloads_are_400(self):
-        for data in ("não é json", "[]", json.dumps({"os": "x"}), json.dumps({"hostname": "srv01", "programs": "x"})):
+        for data in ("não é json", "[]", json.dumps({"os": "x"}), json.dumps({"hostname": "srv01", "programs": "x"}),
+                     json.dumps({"hostname": "srv01", "programs": None}), json.dumps({"hostname": "srv01", "programs": []})):
             self.assertEqual(self.post(data).status_code, 400, data)
 
     def test_get_is_not_allowed(self):

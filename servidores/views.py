@@ -70,7 +70,7 @@ def report_api(request):
 @perm_required("servidores.view_server")
 def server_list(request):
     qs = Server.objects.filter(is_active=True).annotate(
-        n_programs=Count("programs", filter=Q(programs__removed_at__isnull=True)))
+        n_programs=Count("programs", filter=Q(programs__removed_at__isnull=True))).order_by("name")
     q = request.GET.get("q", "").strip()
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(ip_address__startswith=q))

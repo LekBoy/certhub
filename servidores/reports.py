@@ -31,9 +31,10 @@ def parse(body: bytes) -> dict:
     if not hostname:
         raise InvalidReport("falta 'hostname'")
     agent = data.get("agent") if isinstance(data.get("agent"), dict) else {}
-    programs = data.get("programs", [])
-    if not isinstance(programs, list) or len(programs) > MAX_PROGRAMS:
-        raise InvalidReport("'programs' inválido")
+    programs = data.get("programs")
+    if not isinstance(programs, list) or not programs or len(programs) > MAX_PROGRAMS:
+        # lista vazia = falha de leitura no servidor; aceitá-la marcaria todos os programas como removidos
+        raise InvalidReport("'programs' inválido ou vazio")
     clean = {}
     for p in programs:
         if not isinstance(p, dict) or not _s(p.get("name"), 255):

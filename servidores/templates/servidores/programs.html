@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Programas{% endblock %}
+{% block heading %}Programas instalados{% endblock %}
+{% block content %}
+<form method="get" class="mb-2 flex gap-3">
+  <input type="search" name="q" value="{{ q }}" autofocus placeholder="Programa ou fabricante (ex.: OpenSSL, Java, 7-Zip)…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <button class="btn-primary" type="submit">Pesquisar</button>
+</form>
+<p class="mb-5 text-xs text-slate-500">Só conta o que está instalado agora, em {{ n_servers }} servidores ({{ n_programs }} instalações). Escolha um programa para ver em que servidores está e em que versão.</p>
+
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Programa</th><th class="th">Servidores</th><th class="th">Versões</th><th class="th"></th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for g in page %}
+    <tr class="hover:bg-slate-50">
+      <td class="td"><a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}" class="font-medium text-slate-900 hover:text-brand-600">{{ g.label }}</a>
+        {% if g.publisher %}<div class="mt-0.5 text-xs font-normal text-slate-500">{{ g.publisher }}</div>{% endif %}</td>
+      <td class="td whitespace-nowrap">{{ g.n_servers }}</td>
+      <td class="td text-xs">{% for v, n in g.versions %}<a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}&v={{ v|urlencode }}" class="mr-1 inline-block rounded bg-slate-100 px-2 py-0.5 text-slate-700 hover:bg-brand-50">{{ v }} <span class="text-slate-400">×{{ n }}</span></a>{% endfor %}{% if g.more_versions %}<span class="text-slate-400">+{{ g.more_versions }} mais</span>{% endif %}</td>
+      <td class="td text-right"><a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}" class="btn-secondary !px-3 !py-1.5">Ver servidores</a></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate-500">{% if q %}Nenhum programa corresponde a «{{ q }}».{% else %}Ainda não há programas: nenhum servidor enviou relatório.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with label="programas" %}
+</div>
+{% endblock %}

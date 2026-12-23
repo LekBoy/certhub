@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ label }}{% endblock %}
+{% block heading %}{{ label }}{% endblock %}
+{% block actions %}<div class="flex gap-2"><a href="{% url 'servidores:programs' %}" class="btn-secondary">Voltar à pesquisa</a>{% if page %}<a href="{% url 'servidores:program_export' %}?{{ keep }}" class="btn-secondary">Exportar CSV</a>{% endif %}</div>{% endblock %}
+{% block content %}
+{% if not page %}
+  <div class="card px-5 py-12 text-center text-sm text-slate-500">Este programa já não está instalado em nenhum servidor.</div>
+{% else %}
+{% if publisher %}<p class="mb-4 text-sm text-slate-600">Fabricante: {{ publisher }}</p>{% endif %}
+<section class="card mb-5 p-5">
+  <h2 class="text-sm font-semibold text-slate-900">Versões <span class="font-normal text-slate-500">(clique para filtrar)</span></h2>
+  <div class="mt-3 flex flex-wrap gap-2 text-xs">
+    <a href="?name={{ filters.name|urlencode }}" class="rounded-full px-3 py-1 {% if not filters.v %}bg-brand-600 text-white{% else %}bg-slate-100 text-slate-700 hover:bg-brand-50{% endif %}">Todas</a>
+    {% for v, n in versions %}<a href="?name={{ filters.name|urlencode }}&v={{ v|urlencode }}" class="rounded-full px-3 py-1 {% if filters.v == v %}bg-brand-600 text-white{% else %}bg-slate-100 text-slate-700 hover:bg-brand-50{% endif %}">{{ v }} · {{ n }} servidor{{ n|pluralize:"es" }}</a>{% endfor %}
+  </div>
+</section>
+<form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
+  <input type="hidden" name="name" value="{{ filters.name }}">
+  <input type="search" name="v" value="{{ filters.v }}" placeholder="Versão começa por… (ex.: 1.1.1)" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:flex-1">
+  <select name="scope" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+    <option value="">Máquina e utilizador</option>
+    <option value="machine" {% if filters.scope == "machine" %}selected{% endif %}>Só máquina</option>
+    <option value="user" {% if filters.scope == "user" %}selected{% endif %}>Só utilizador</option>
+  </select>
+  <button class="btn-secondary" type="submit">Filtrar</button>
+</form>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Servidor</th><th class="th">Versão</th><th class="th">Instalado em</th><th class="th">Âmbito</th><th class="th">Estado do servidor</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for p in page %}
+    <tr class="hover:bg-slate-50">
+      <td class="td"><a href="{% url 'servidores:detail' p.server.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ p.server.name }}</a><div class="text-xs text-slate-500">{{ p.server.ip_address|default:"" }}</div></td>
+      <td class="td whitespace-nowrap">{{ p.version|default:"—" }}</td>
+      <td class="td whitespace-nowrap">{{ p.install_date_display|default:"—" }}</td>
+      <td class="td">{{ p.get_scope_display }}</td>
+      <td class="td"><span class="{{ p.server.status_class }}">{{ p.server.status_label }}</span></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">Nenhuma instalação corresponde aos filtros.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with label="instalações" %}
+</div>
+{% endif %}
+{% endblock %}

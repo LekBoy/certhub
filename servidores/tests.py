@@ -351,11 +351,12 @@ class InstallDateTests(TestCase):
 
 
 class MenuTests(TestCase):
-    def test_menu_has_only_the_list(self):
+    def test_menu_has_the_list_and_programs_only(self):
         self.client.force_login(make_user("adm", "access_servidores", "manage_servers", "view_server"))
         r = self.client.get("/servidores/")
-        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Lista de servidores"])
+        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Lista de servidores", "Programas"])
         self.assertTrue(r.context["nav_world"]["items"][0]["active"])
+        self.assertFalse(r.context["nav_world"]["items"][1]["active"])
         self.assertContains(r, "Adicionar servidor")  # continua como botão da lista
         self.assertContains(r, "Importar lista")
         self.assertEqual(self.client.get("/servidores/add/").status_code, 200)  # e as páginas existem
@@ -366,3 +367,64 @@ class MenuTests(TestCase):
         self.client.force_login(make_user("v", "access_servidores", "view_server"))
         items = self.client.get(f"/servidores/{s.pk}/").context["nav_world"]["items"]
         self.assertTrue(items[0]["active"])
+
+
+class ProgramSearchTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+
+        self.client.force_login(make_user("v", "access_servidores", "view_server"))
+        now = timezone.now()
+        self.s1 = Server.objects.create(name="srv01", ip_address="10.0.0.1", last_report=now, agent_installed=True, agent_running=True)
+        self.s2 = Server.objects.create(name="srv02", last_report=now)
+        self.s3 = Server.objects.create(name="srv03", is_active=False)
+        mk = lambda server, name, version, **kw: InstalledProgram.objects.create(server=server, name=name, version=version, last_seen=now, **kw)  # noqa: E731
+        mk(self.s1, "OpenSSL", "3.0.12", publisher="OpenSSL")
+        mk(self.s2, "openssl", "1.1.1k")  # maiúsculas diferentes: mesmo programa
+        mk(self.s1, "OpenSSL", "1.1.1k", scope="user")
+        mk(self.s3, "OpenSSL", "0.9", )  # servidor inativo: não conta
+        mk(self.s2, "7-Zip", "23.01")
+        mk(self.s2, "OpenSSL Light", "1.0", removed_at=now)  # removido: não conta
+
+    def test_search_groups_by_name_ignoring_case_and_ignores_inactive_and_removed(self):
+        r = self.client.get("/servidores/programas/?q=openssl")
+        groups = {g["key"]: g for g in r.context["page"]}
+        self.assertEqual(list(groups), ["openssl"])
+        g = groups["openssl"]
+        self.assertEqual(g["n_servers"], 2)
+        self.assertEqual(sorted(v for v, _ in g["versions"]), ["1.1.1k", "3.0.12"])
+        self.assertEqual(dict(g["versions"])["1.1.1k"], 2)
+
+    def test_search_without_term_lists_all_most_used_first(self):
+        keys = [g["key"] for g in self.client.get("/servidores/programas/").context["page"]]
+        self.assertEqual(keys, ["openssl", "7-zip"])
+
+    def test_detail_lists_servers_and_filters_by_version_prefix(self):
+        r = self.client.get("/servidores/programas/ver/?name=openssl")
+        self.assertEqual(sorted((p.server.name, p.version) for p in r.context["page"]),
+                         [("srv01", "1.1.1k"), ("srv01", "3.0.12"), ("srv02", "1.1.1k")])
+        r = self.client.get("/servidores/programas/ver/?name=openssl&v=1.1.1")
+        self.assertEqual(len(r.context["page"]), 2)
+        r = self.client.get("/servidores/programas/ver/?name=openssl&scope=user")
+        self.assertEqual([p.server.name for p in r.context["page"]], ["srv01"])
+
+    def test_detail_unknown_or_empty_name(self):
+        self.assertEqual(self.client.get("/servidores/programas/ver/?name=nada").status_code, 200)
+        self.assertRedirects(self.client.get("/servidores/programas/ver/"), "/servidores/programas/")
+
+    def test_export_csv_and_formula_escape(self):
+        from django.utils import timezone
+
+        InstalledProgram.objects.create(server=self.s1, name="=evil", version="1", last_seen=timezone.now())
+        text = self.client.get("/servidores/programas/ver/export.csv?name=openssl&v=1.1.1").content.decode("utf-8-sig")
+        self.assertEqual(text.count("srv0"), 2)
+        self.assertNotIn("3.0.12", text)
+        evil = self.client.get("/servidores/programas/ver/export.csv?name=%3Devil").content.decode("utf-8-sig")
+        self.assertIn("'=evil", evil)
+
+    def test_needs_permission_and_shows_in_menu(self):
+        r = self.client.get("/servidores/programas/")
+        self.assertIn("Programas", [i["label"] for i in r.context["nav_world"]["items"]])
+        self.client.force_login(make_user("n", "access_servidores"))
+        for url in ("/servidores/programas/", "/servidores/programas/ver/?name=x", "/servidores/programas/ver/export.csv?name=x"):
+            self.assertEqual(self.client.get(url).status_code, 403, url)

@@ -395,23 +395,6 @@ class ProgramSearchTests(TestCase):
         self.assertEqual(sorted(v for v, _ in g["versions"]), ["1.1.1k", "3.0.12"])
         self.assertEqual(dict(g["versions"])["1.1.1k"], 2)
 
-    def test_search_lists_each_server_with_ip_and_versions(self):
-        g = self.client.get("/servidores/programas/?q=openssl").context["page"][0]
-        by_name = {sv["name"]: sv for sv in g["servers"]}
-        self.assertEqual(sorted(by_name), ["srv01", "srv02"])  # o inativo não aparece; srv01 só uma vez
-        self.assertEqual(by_name["srv01"]["ip"], "10.0.0.1")
-        self.assertEqual(sorted(by_name["srv01"]["versions"]), ["1.1.1k", "3.0.12"])
-        self.assertContains(self.client.get("/servidores/programas/?q=openssl"), "10.0.0.1")
-
-    def test_search_limits_servers_shown_per_program(self):
-        from django.utils import timezone
-
-        for i in range(7):
-            InstalledProgram.objects.create(server=Server.objects.create(name=f"x{i}"), name="Muitos", version="1",
-                                            last_seen=timezone.now())
-        g = self.client.get("/servidores/programas/?q=muitos").context["page"][0]
-        self.assertEqual((len(g["servers"]), g["more_servers"], g["n_servers"]), (5, 2, 7))
-
     def test_search_without_term_lists_all_most_used_first(self):
         keys = [g["key"] for g in self.client.get("/servidores/programas/").context["page"]]
         self.assertEqual(keys, ["openssl", "7-zip"])

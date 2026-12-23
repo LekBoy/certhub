@@ -16,11 +16,7 @@
     <tr class="hover:bg-slate-50">
       <td class="td"><a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}" class="font-medium text-slate-900 hover:text-brand-600">{{ g.label }}</a>
         {% if g.publisher %}<div class="mt-0.5 text-xs font-normal text-slate-500">{{ g.publisher }}</div>{% endif %}</td>
-      <td class="td text-xs">
-        <div class="mb-1 text-sm font-medium text-slate-900">{{ g.n_servers }} servidor{{ g.n_servers|pluralize:"es" }}</div>
-        {% for sv in g.servers %}<div><a href="{% url 'servidores:detail' sv.pk %}" class="font-medium text-slate-800 hover:text-brand-600">{{ sv.name }}</a>{% if sv.ip %} <span class="ml-1 font-mono text-slate-500">{{ sv.ip }}</span>{% endif %} <span class="ml-1 text-slate-400">· {{ sv.versions|join:", " }}</span></div>{% endfor %}
-        {% if g.more_servers %}<a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}" class="text-brand-600 hover:text-brand-500">+{{ g.more_servers }} mais: ver todos</a>{% endif %}
-      </td>
+      <td class="td whitespace-nowrap">{{ g.n_servers }}</td>
       <td class="td text-xs">{% for v, n in g.versions %}<a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}&v={{ v|urlencode }}" class="mr-1 inline-block rounded bg-slate-100 px-2 py-0.5 text-slate-700 hover:bg-brand-50">{{ v }} <span class="text-slate-400">×{{ n }}</span></a>{% endfor %}{% if g.more_versions %}<span class="text-slate-400">+{{ g.more_versions }} mais</span>{% endif %}</td>
       <td class="td text-right"><a href="{% url 'servidores:program' %}?name={{ g.key|urlencode }}" class="btn-secondary !px-3 !py-1.5">Ver servidores</a></td>
     </tr>

@@ -191,19 +191,9 @@ def program_search(request):
     for row in (qs.annotate(key=Lower("name")).filter(key__in=keys).values("key", "version")
                 .annotate(n=Count("server", distinct=True)).order_by("key", "version")):
         versions.setdefault(row["key"], []).append((row["version"] or "—", row["n"]))
-    servers = {}  # key -> {id: {"pk", "name", "ip", "versions": []}}
-    for row in (qs.annotate(key=Lower("name")).filter(key__in=keys)
-                .values("key", "server_id", "server__name", "server__ip_address", "version")
-                .order_by("server__name", "version")):
-        entry = servers.setdefault(row["key"], {}).setdefault(row["server_id"], {
-            "pk": row["server_id"], "name": row["server__name"], "ip": row["server__ip_address"], "versions": []})
-        if (row["version"] or "—") not in entry["versions"]:
-            entry["versions"].append(row["version"] or "—")
     for g in page:
         v = versions.get(g["key"], [])
         g["versions"], g["more_versions"] = v[:6], max(len(v) - 6, 0)
-        found = list(servers.get(g["key"], {}).values())
-        g["servers"], g["more_servers"] = found[:5], max(len(found) - 5, 0)
     return render(request, "servidores/programs.html", {
         "page": page, "keep": keep, "q": q, "n_servers": Server.objects.filter(is_active=True).count(),
         "n_programs": InstalledProgram.objects.filter(removed_at__isnull=True, server__is_active=True).count()})

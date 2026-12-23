@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Importar servidores{% endblock %}
+{% block heading %}Importar lista de servidores{% endblock %}
+{% block actions %}<a href="{% url 'servidores:list' %}" class="btn-secondary">Voltar</a>{% endblock %}
+{% block content %}
+<div class="mx-auto flex max-w-3xl flex-col gap-6">
+  {% if result %}
+  <section class="card p-6">
+    <h2 class="font-semibold text-slate-900">Resultado</h2>
+    <p class="mt-2 text-sm text-slate-700"><strong>{{ result.created }}</strong> criados · <strong>{{ result.updated }}</strong> atualizados · <strong>{{ result.skipped|length }}</strong> ignorados.</p>
+    {% if result.skipped %}
+    <ul class="mt-3 list-disc pl-5 text-sm text-amber-700">{% for n, why in result.skipped %}<li>Linha {{ n }}: {{ why }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" autocomplete="off" class="card flex flex-col gap-4 p-6">
+    {% csrf_token %}
+    <h2 class="font-semibold text-slate-900">Ficheiro CSV</h2>
+    <p class="text-sm text-slate-600">Só estes servidores podem enviar relatórios, e só do IP indicado (se estiver preenchido). Repetir a importação é seguro: atualiza e não duplica. Não remove servidores.</p>
+    <input type="file" name="file" accept=".csv,text/csv" required class="block w-full text-sm text-slate-700">
+    <details class="text-sm text-slate-600">
+      <summary class="cursor-pointer font-medium text-slate-700">Como gerar o CSV a partir do grupo da GPO</summary>
+      <pre class="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs text-slate-100">Get-ADGroupMember "GRP-Agente-SOC-DIS" | Get-ADComputer -Properties OperatingSystem, IPv4Address |
+  Select-Object Name, OperatingSystem, IPv4Address | Export-Csv servidores.csv -NoTypeInformation -Encoding UTF8</pre>
+      <p class="mt-2">Colunas lidas: <code>Name</code> (obrigatória), <code>IPv4Address</code> e <code>OperatingSystem</code>.</p>
+    </details>
+    <div class="text-right"><button type="submit" class="btn-primary">Importar</button></div>
+  </form>
+</div>
+{% endblock %}

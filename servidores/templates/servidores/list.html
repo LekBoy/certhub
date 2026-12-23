@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Servidores{% endblock %}
 {% block heading %}Servidores{% endblock %}
+{% block actions %}{% if perms.servidores.manage_servers %}<a href="{% url 'servidores:import' %}" class="btn-primary">Importar lista</a>{% endif %}{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex gap-3">
   <input type="search" name="q" value="{{ q }}" placeholder="Nome ou IP…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
@@ -18,7 +19,7 @@
       <td class="td whitespace-nowrap">{% if s.last_report %}{{ s.last_report|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">nunca</span>{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde ao filtro.{% else %}Ainda não há servidores. Importe a lista com <code>manage.py servidores_import</code>.{% endif %}</td></tr>
+    <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde ao filtro.{% else %}Ainda não há servidores.{% if perms.servidores.manage_servers %} <a href="{% url 'servidores:import' %}" class="font-medium text-brand-600">Importe a lista</a>.{% endif %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div></div>

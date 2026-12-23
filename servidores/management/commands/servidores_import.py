@@ -1,30 +1,18 @@
-import csv
-
 from django.core.management.base import BaseCommand, CommandError
 
-from servidores.models import Server
+from servidores import importer
 
 
 class Command(BaseCommand):
-    help = "Importa servidores de um CSV (colunas Name, OperatingSystem, IPv4Address; do Get-ADComputer)."
+    help = "Importa servidores de um CSV (colunas Name, OperatingSystem, IPv4Address). Também há o ecrã Importar."
 
     def add_arguments(self, parser):
         parser.add_argument("csv_file")
 
     def handle(self, *args, csv_file, **opts):
         try:
-            f = open(csv_file, newline="", encoding="utf-8-sig")
-        except OSError as exc:
+            with open(csv_file, "rb") as f:
+                result = importer.import_csv(importer.decode(f.read()))
+        except (OSError, importer.ImportError_) as exc:
             raise CommandError(str(exc))
-        created = updated = 0
-        with f:
-            for row in csv.DictReader(f):
-                name = (row.get("Name") or "").strip().lower()
-                if not name:
-                    continue
-                ip = (row.get("IPv4Address") or "").strip() or None
-                _, new = Server.objects.update_or_create(
-                    name=name, defaults={"os": (row.get("OperatingSystem") or "").strip()[:255], "ip_address": ip})
-                created += new
-                updated += not new
-        self.stdout.write(f"{created} criados, {updated} atualizados.")
+        self.stdout.write(f"{result['created']} criados, {result['updated']} atualizados, {len(result['skipped'])} ignorados.")

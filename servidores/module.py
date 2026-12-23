@@ -10,7 +10,8 @@ SERVIDORES = Module(
     url_prefix="/servidores/",
     home_url_name="servidores:list",
     access_perm="servidores.access_servidores",
-    nav=[NavItem("Servidores", "servidores:list", "archive", "servidores.view_server")],
+    nav=[NavItem("Servidores", "servidores:list", "archive", "servidores.view_server"),
+         NavItem("Importar lista", "servidores:import", "archive", "servidores.manage_servers")],
     permission_groups=[
         ("Servidores", [
             ("servidores.view_server", "Ver servidores", "Lista de servidores, estado do agente e programas instalados."),

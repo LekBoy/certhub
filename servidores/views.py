@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -6,12 +7,12 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from portal import modules, ratelimit
-from portal.audit import record_event
+from portal.audit import audit, record_event
 from portal.clientip import client_ip
 from portal.pagination import paginate
 from portal.permissions import perm_required
 
-from . import reports
+from . import importer, reports
 from .models import ReportToken, Server
 
 MODULE = "servidores"
@@ -77,3 +78,22 @@ def server_list(request):
     page, keep = paginate(request, qs)
     return render(request, "servidores/list.html", {"servers": page, "page": page, "keep": keep, "q": q,
                                                      "total": Server.objects.filter(is_active=True).count()})
+
+
+@perm_required("servidores.manage_servers")
+def server_import(request):
+    result = None
+    if request.method == "POST":
+        f = request.FILES.get("file")
+        if not f:
+            messages.error(request, "Escolha um ficheiro CSV.")
+        else:
+            try:
+                result = importer.import_csv(importer.decode(f.read(importer.MAX_BYTES + 1)))
+            except importer.ImportError_ as exc:
+                messages.error(request, str(exc))
+            else:
+                audit(request, "servers_imported", f.name[:200],
+                      f"{result['created']} criados, {result['updated']} atualizados, {len(result['skipped'])} ignorados",
+                      module=MODULE)
+    return render(request, "servidores/import.html", {"result": result})

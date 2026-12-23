@@ -194,3 +194,43 @@ class CommandTests(TestCase):
         call_command("servidores_token", stdout=out)
         self.assertEqual(ReportToken.objects.filter(is_active=True).count(), 1)
         self.assertEqual(ReportToken.objects.count(), 2)
+
+
+class ImportScreenTests(TestCase):
+    CSV = "Name,OperatingSystem,IPv4Address\nSRV01,Windows Server 2022,10.0.0.5\nSRV02,,\nbad name!,x,\nSRV03,x,999.1.1.1\nsrv01,x,\n"
+
+    def setUp(self):
+        self.admin = make_user("adm", "access_servidores", "manage_servers")
+
+    def upload(self, content=None, user=None):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.client.force_login(user or self.admin)
+        data = (self.CSV if content is None else content)
+        return self.client.post("/servidores/import/", {"file": SimpleUploadedFile("s.csv", data.encode("utf-8-sig"))})
+
+    def test_import_creates_updates_and_reports_skipped(self):
+        r = self.upload()
+        self.assertEqual(r.status_code, 200)
+        res = r.context["result"]
+        self.assertEqual((res["created"], res["updated"], len(res["skipped"])), (2, 0, 3))
+        self.assertEqual(Server.objects.get(name="srv01").ip_address, "10.0.0.5")
+        self.assertEqual(self.upload().context["result"]["updated"], 2)  # repetir não duplica
+        self.assertEqual(Server.objects.count(), 2)
+        self.assertTrue(AuditEvent.objects.filter(action="servers_imported", module="servidores").exists())
+
+    def test_semicolon_csv_and_missing_name_column(self):
+        self.assertEqual(self.upload("Name;IPv4Address\nsrv09;10.1.1.1\n").context["result"]["created"], 1)
+        r = self.upload("Foo,Bar\n1,2\n")
+        self.assertIsNone(r.context["result"])
+        self.assertContains(r, "coluna")
+
+    def test_requires_manage_permission(self):
+        r = self.upload(user=make_user("v", "access_servidores", "view_server"))
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(Server.objects.count(), 0)
+
+    def test_reactivates_an_inactive_server(self):
+        Server.objects.create(name="srv01", is_active=False)
+        self.upload("Name\nsrv01\n")
+        self.assertTrue(Server.objects.get(name="srv01").is_active)

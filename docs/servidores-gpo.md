@@ -9,7 +9,7 @@ O InfraHub só **recebe**: não se liga aos servidores nem executa nada neles.
    Get-ADGroupMember "GRP-Agente-SOC-DIS" | Get-ADComputer -Properties OperatingSystem, IPv4Address |
      Select-Object Name, OperatingSystem, IPv4Address | Export-Csv servidores.csv -NoTypeInformation -Encoding UTF8
    ```
-2. Na VM, em `C:\certhub`: `python manage.py servidores_import servidores.csv` (repetir quando o grupo mudar; é seguro).
+2. No InfraHub: módulo Servidores → «Importar lista» → escolher o CSV (repetir quando o grupo mudar; é seguro). Também existe `python manage.py servidores_import`.
 3. `python manage.py servidores_token`: mostra o token **uma só vez**. Gerar outro desativa o anterior (é assim que se roda).
 
 Só são aceites relatórios de servidores **desta lista**, vindos do **IP** que ela indica (se o IP estiver preenchido).

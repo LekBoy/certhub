@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Servidores{% endblock %}
 {% block heading %}Servidores{% endblock %}
-{% block actions %}{% if perms.servidores.manage_servers %}<a href="{% url 'servidores:import' %}" class="btn-primary">Importar lista</a>{% endif %}{% endblock %}
+{% block actions %}{% if perms.servidores.manage_servers %}<div class="flex gap-2"><a href="{% url 'servidores:import' %}" class="btn-secondary">Importar lista</a><a href="{% url 'servidores:add' %}" class="btn-primary">Adicionar servidor</a></div>{% endif %}{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex gap-3">
   <input type="search" name="q" value="{{ q }}" placeholder="Nome ou IP…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">

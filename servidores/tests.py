@@ -234,3 +234,28 @@ class ImportScreenTests(TestCase):
         Server.objects.create(name="srv01", is_active=False)
         self.upload("Name\nsrv01\n")
         self.assertTrue(Server.objects.get(name="srv01").is_active)
+
+
+class AddServerTests(TestCase):
+    def setUp(self):
+        self.client.force_login(make_user("adm", "access_servidores", "manage_servers", "view_server"))
+
+    def test_add_server(self):
+        r = self.client.post("/servidores/add/", {"name": " BCADSIEP01 ", "ip_address": "10.0.0.5", "os": ""})
+        self.assertRedirects(r, "/servidores/")
+        s = Server.objects.get()
+        self.assertEqual((s.name, s.ip_address), ("bcadsiep01", "10.0.0.5"))
+        self.assertTrue(AuditEvent.objects.filter(action="server_added", target="bcadsiep01", module="servidores").exists())
+
+    def test_rejects_duplicates_bad_names_and_bad_ip(self):
+        Server.objects.create(name="srv01")
+        for data in ({"name": "SRV01"}, {"name": "srv 02"}, {"name": "srv.bca.ad/x"}, {"name": "srv03", "ip_address": "999.1.1.1"}):
+            r = self.client.post("/servidores/add/", data)
+            self.assertEqual(r.status_code, 200, data)
+            self.assertTrue(r.context["form"].errors, data)
+        self.assertEqual(Server.objects.count(), 1)
+
+    def test_requires_manage_permission(self):
+        self.client.force_login(make_user("v", "access_servidores", "view_server"))
+        self.assertEqual(self.client.get("/servidores/add/").status_code, 403)
+        self.assertEqual(self.client.post("/servidores/add/", {"name": "x1"}).status_code, 403)

@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.utils import timezone
@@ -13,6 +13,7 @@ from portal.pagination import paginate
 from portal.permissions import perm_required
 
 from . import importer, reports
+from .forms import ServerForm
 from .models import ReportToken, Server
 
 MODULE = "servidores"
@@ -97,3 +98,14 @@ def server_import(request):
                       f"{result['created']} criados, {result['updated']} atualizados, {len(result['skipped'])} ignorados",
                       module=MODULE)
     return render(request, "servidores/import.html", {"result": result})
+
+
+@perm_required("servidores.manage_servers")
+def server_add(request):
+    form = ServerForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        server = form.save()
+        audit(request, "server_added", server.name, f"IP {server.ip_address or '—'}", module=MODULE)
+        messages.success(request, f"Servidor {server.name} adicionado.")
+        return redirect("servidores:list")
+    return render(request, "servidores/add.html", {"form": form})

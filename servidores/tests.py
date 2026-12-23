@@ -348,3 +348,21 @@ class InstallDateTests(TestCase):
         self.assertEqual(p.install_date_display, "01/12/2026")
         self.assertEqual(InstalledProgram(install_date="1 Dez").install_date_display, "1 Dez")
         self.assertEqual(InstalledProgram(install_date="").install_date_display, "")
+
+
+class MenuTests(TestCase):
+    def test_menu_has_only_the_list(self):
+        self.client.force_login(make_user("adm", "access_servidores", "manage_servers", "view_server"))
+        r = self.client.get("/servidores/")
+        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Lista de servidores"])
+        self.assertTrue(r.context["nav_world"]["items"][0]["active"])
+        self.assertContains(r, "Adicionar servidor")  # continua como botão da lista
+        self.assertContains(r, "Importar lista")
+        self.assertEqual(self.client.get("/servidores/add/").status_code, 200)  # e as páginas existem
+        self.assertEqual(self.client.get("/servidores/import/").status_code, 200)
+
+    def test_detail_keeps_the_list_item_active(self):
+        s = Server.objects.create(name="srv01")
+        self.client.force_login(make_user("v", "access_servidores", "view_server"))
+        items = self.client.get(f"/servidores/{s.pk}/").context["nav_world"]["items"]
+        self.assertTrue(items[0]["active"])

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Servidores{% endblock %}
+{% block heading %}Servidores{% endblock %}
+{% block content %}
+<form method="get" class="mb-5 flex gap-3">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nome ou IP…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <button class="btn-secondary" type="submit">Filtrar</button>
+</form>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Servidor</th><th class="th">Agente</th><th class="th">Programas</th><th class="th">Último contacto</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for s in servers %}
+    <tr class="hover:bg-slate-50">
+      <td class="td font-medium text-slate-900">{{ s.name }}<div class="text-xs font-normal text-slate-500">{{ s.ip_address|default:"" }}</div></td>
+      <td class="td">{% if s.agent_installed %}{{ s.agent_version }}{% if not s.agent_running %} · parado{% endif %}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
+      <td class="td">{{ s.n_programs }}</td>
+      <td class="td whitespace-nowrap">{% if s.last_report %}{{ s.last_report|date:"d/m/Y H:i" }}{% else %}<span class="text-slate-400">nunca</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="4" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde ao filtro.{% else %}Ainda não há servidores. Importe a lista com <code>manage.py servidores_import</code>.{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% include "_pagination.html" %}
+{% endblock %}

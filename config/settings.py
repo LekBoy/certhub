@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'inventory',
     'signing',
     'portal',
+    'servidores',  # depois do portal: o CertHub continua o primeiro módulo
 ]
 
 MIDDLEWARE = [

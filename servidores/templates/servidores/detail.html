@@ -9,7 +9,7 @@
     <div><dt class="text-slate-500">Agente</dt><dd class="mt-1 font-medium text-slate-900">{% if server.agent_installed %}{{ server.agent_version|default:"instalado" }}{% if not server.agent_running %} · parado{% endif %}{% else %}não instalado{% endif %}</dd></div>
     <div><dt class="text-slate-500">Último contacto</dt><dd class="mt-1 font-medium text-slate-900">{% if server.last_report %}{{ server.last_report|date:"d/m/Y H:i" }}{% else %}nunca{% endif %}</dd></div>
     <div><dt class="text-slate-500">IP</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.last_ip|default:server.ip_address|default:"—" }}</dd></div>
-    <div><dt class="text-slate-500">Sistema</dt><dd class="mt-1 text-slate-900">{{ server.os|default:"—" }}{% if server.has_iis %} · IIS{% endif %}</dd></div>
+    <div><dt class="text-slate-500">Sistema</dt><dd class="mt-1 text-slate-900">{{ server.os|default:"—" }} · {{ server.kind_label }}{% if server.has_iis %} · IIS{% endif %}</dd></div>
   </dl>
 </section>
 
@@ -82,6 +82,7 @@
   <div><dt class="text-slate-500">IP esperado</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.ip_address|default:"qualquer (não indicado)" }}</dd></div>
   <div><dt class="text-slate-500">Último IP de origem</dt><dd class="mt-1 font-mono text-xs text-slate-900">{{ server.last_ip|default:"—" }}</dd></div>
   <div><dt class="text-slate-500">Sistema operativo</dt><dd class="mt-1 text-slate-900">{{ server.os|default:"—" }}</dd></div>
+  <div><dt class="text-slate-500">Tipo</dt><dd class="mt-1 text-slate-900">{{ server.kind_label }} <span class="text-xs text-slate-500">(pelo nome do sistema operativo)</span></dd></div>
   <div><dt class="text-slate-500">Agente instalado</dt><dd class="mt-1 text-slate-900">{{ server.agent_installed|yesno:"Sim,Não" }}</dd></div>
   <div><dt class="text-slate-500">Serviço do agente</dt><dd class="mt-1 text-slate-900">{{ server.agent_running|yesno:"A correr,Parado" }}</dd></div>
   <div><dt class="text-slate-500">IIS</dt><dd class="mt-1 text-slate-900">{{ server.has_iis|yesno:"Sim,Não" }}</dd></div>

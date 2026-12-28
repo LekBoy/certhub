@@ -18,7 +18,7 @@ from portal.permissions import perm_required
 
 from . import importer, reports
 from .forms import ServerForm
-from .models import InstalledProgram, ProgramChange, ReportToken, Server, STATUSES, STALE_DAYS, status_filters
+from .models import InstalledProgram, ProgramChange, ReportToken, Server, KINDS, STATUSES, STALE_DAYS, kind_filter, status_filters
 
 MODULE = "servidores"
 
@@ -97,8 +97,11 @@ def server_list(request):
     status = request.GET.get("status", "")
     iis = request.GET.get("iis", "")
     os_name = request.GET.get("os", "")
+    kind = request.GET.get("kind", "")
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(ip_address__startswith=q))
+    if kind in dict(KINDS):
+        qs = qs.filter(kind_filter(kind))
     if status in filters:
         qs = qs.filter(filters[status])
     if iis in ("yes", "no"):
@@ -112,7 +115,8 @@ def server_list(request):
         for code, label, _ in STATUSES]
     return render(request, "servidores/list.html", {
         "servers": page, "page": page, "keep": keep, "total": counts["total"], "cards": cards, "statuses": STATUSES,
-        "systems": systems, "filters": {"q": q, "status": status, "iis": iis, "os": os_name}, "stale_days": STALE_DAYS})
+        "systems": systems, "kinds": KINDS,
+        "filters": {"q": q, "status": status, "iis": iis, "os": os_name, "kind": kind}, "stale_days": STALE_DAYS})
 
 
 def _programs(server, request):
@@ -179,7 +183,10 @@ def _active_programs():
 def program_search(request):
     """Um programa por linha (nome sem distinguir maiúsculas): quantos servidores o têm e que versões existem."""
     q = request.GET.get("q", "").strip()
+    kind = request.GET.get("kind", "")
     qs = _active_programs()
+    if kind in dict(KINDS):
+        qs = qs.filter(kind_filter(kind, "server__"))
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(publisher__icontains=q))
     groups = (qs.annotate(key=Lower("name")).values("key")
@@ -195,7 +202,7 @@ def program_search(request):
         v = versions.get(g["key"], [])
         g["versions"], g["more_versions"] = v[:6], max(len(v) - 6, 0)
     return render(request, "servidores/programs.html", {
-        "page": page, "keep": keep, "q": q, "n_servers": Server.objects.filter(is_active=True).count(),
+        "page": page, "keep": keep, "q": q, "kind": kind, "kinds": KINDS, "n_servers": Server.objects.filter(is_active=True).count(),
         "n_programs": InstalledProgram.objects.filter(removed_at__isnull=True, server__is_active=True).count()})
 
 
@@ -203,7 +210,10 @@ def _program_rows(request):
     key = request.GET.get("name", "").strip().lower()
     version = request.GET.get("v", "").strip()
     scope = request.GET.get("scope", "")
+    kind = request.GET.get("kind", "")
     qs = _active_programs().annotate(key=Lower("name")).filter(key=key).select_related("server")
+    if kind in dict(KINDS):
+        qs = qs.filter(kind_filter(kind, "server__"))
     all_versions = (qs.values("version").annotate(n=Count("server", distinct=True)).order_by("version"))
     if version == "—":
         qs = qs.filter(version="")
@@ -211,7 +221,7 @@ def _program_rows(request):
         qs = qs.filter(version__istartswith=version)
     if scope in InstalledProgram.Scope.values:
         qs = qs.filter(scope=scope)
-    return key, qs.order_by("server__name"), list(all_versions), {"name": key, "v": version, "scope": scope}
+    return key, qs.order_by("server__name"), list(all_versions), {"name": key, "v": version, "scope": scope, "kind": kind}
 
 
 @perm_required(VIEW)
@@ -224,7 +234,7 @@ def program_detail(request):
         return render(request, "servidores/program_detail.html", {"label": key, "filters": f, "page": None})
     page, keep = paginate(request, qs, per_page=50)
     return render(request, "servidores/program_detail.html", {
-        "label": first.name, "publisher": first.publisher, "filters": f, "page": page, "keep": keep,
+        "label": first.name, "publisher": first.publisher, "filters": f, "page": page, "keep": keep, "kinds": KINDS,
         "versions": [(v["version"] or "—", v["n"]) for v in versions]})
 
 
@@ -235,10 +245,10 @@ def program_export(request):
     resp["Content-Disposition"] = 'attachment; filename="programa-servidores.csv"'
     resp.write("\ufeff")  # Excel reconhece UTF-8
     w = csv.writer(resp, delimiter=";")
-    w.writerow(["Programa", "Servidor", "IP", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Último contacto do servidor"])
+    w.writerow(["Programa", "Servidor", "Tipo", "IP", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Último contacto do servidor"])
     for p in qs:
         w.writerow([_csv_safe(x) for x in (
-            p.name, p.server.name, p.server.ip_address or "", p.version, p.publisher, p.install_date,
+            p.name, p.server.name, p.server.kind_label, p.server.ip_address or "", p.version, p.publisher, p.install_date,
             p.get_scope_display(),
             timezone.localtime(p.server.last_report).strftime("%Y-%m-%d %H:%M") if p.server.last_report else "")])
     return resp

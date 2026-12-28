@@ -17,6 +17,21 @@ STATUSES = [  # (código, rótulo, classe do distintivo)
 ]
 
 
+KINDS = [  # (código, rótulo) — pelo nome do sistema operativo
+    ("server", "Servidor"),
+    ("pc", "PC"),
+    ("unknown", "Desconhecido"),
+]
+
+
+def kind_filter(kind: str, prefix: str = "") -> models.Q:
+    """Filtro por tipo. `prefix` serve para filtrar a partir de outro modelo (ex.: «server__»).
+    «Windows Server …» = servidor; qualquer outro nome de SO = PC; sem SO = desconhecido."""
+    server = models.Q(**{f"{prefix}os__icontains": "server"})
+    unknown = models.Q(**{f"{prefix}os": ""})
+    return {"server": server, "unknown": unknown, "pc": ~server & ~unknown}[kind]
+
+
 def status_filters(now=None) -> dict:
     """Condições (exclusivas) de cada estado, para filtrar e contar na base de dados."""
     cutoff = (now or timezone.now()) - timedelta(days=STALE_DAYS)
@@ -56,6 +71,16 @@ class Server(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def kind(self) -> str:
+        if not self.os:
+            return "unknown"
+        return "server" if "server" in self.os.lower() else "pc"
+
+    @property
+    def kind_label(self) -> str:
+        return dict(KINDS)[self.kind]
 
     @property
     def status(self) -> str:

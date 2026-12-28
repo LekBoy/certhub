@@ -16,6 +16,10 @@
     <option value="">Todos os estados</option>
     {% for code, label, css in statuses %}<option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
+  <select name="kind" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+    <option value="">Servidores e PCs</option>
+    {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
   <select name="iis" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
     <option value="">Com ou sem IIS</option>
     <option value="yes" {% if filters.iis == "yes" %}selected{% endif %}>Com IIS</option>
@@ -30,12 +34,13 @@
 
 <div class="card overflow-hidden"><div class="overflow-x-auto">
 <table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Servidor</th><th class="th">Estado</th><th class="th">Agente</th><th class="th">Programas</th><th class="th">Alterações (30 d)</th><th class="th">Último contacto</th><th class="th"></th></tr></thead>
+  <thead class="bg-slate-50"><tr><th class="th">Computador</th><th class="th">Tipo</th><th class="th">Estado</th><th class="th">Agente</th><th class="th">Programas</th><th class="th">Alterações (30 d)</th><th class="th">Último contacto</th><th class="th"></th></tr></thead>
   <tbody class="divide-y divide-slate-100">
   {% for s in servers %}
     <tr class="hover:bg-slate-50">
       <td class="td"><a href="{% url 'servidores:detail' s.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ s.name }}</a>
         <div class="mt-0.5 text-xs font-normal text-slate-500">{{ s.ip_address|default:"" }}{% if s.has_iis %} · IIS{% endif %}</div></td>
+      <td class="td text-xs">{{ s.kind_label }}</td>
       <td class="td"><span class="{{ s.status_class }}">{{ s.status_label }}{% if s.status == "stale" %} há {{ s.days_since_report }} d{% endif %}</span></td>
       <td class="td">{% if s.agent_installed %}{{ s.agent_version|default:"—" }}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>
       <td class="td">{{ s.n_programs }}</td>
@@ -44,7 +49,7 @@
       <td class="td text-right"><a href="{% url 'servidores:detail' s.pk %}" class="btn-secondary !px-3 !py-1.5">Detalhes</a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde aos filtros.{% else %}Ainda não há servidores.{% if perms.servidores.manage_servers %} <a href="{% url 'servidores:add' %}" class="font-medium text-brand-600">Adicione um</a> ou <a href="{% url 'servidores:import' %}" class="font-medium text-brand-600">importe a lista</a>.{% endif %}{% endif %}</td></tr>
+    <tr><td colspan="8" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde aos filtros.{% else %}Ainda não há servidores.{% if perms.servidores.manage_servers %} <a href="{% url 'servidores:add' %}" class="font-medium text-brand-600">Adicione um</a> ou <a href="{% url 'servidores:import' %}" class="font-medium text-brand-600">importe a lista</a>.{% endif %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

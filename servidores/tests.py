@@ -428,3 +428,58 @@ class ProgramSearchTests(TestCase):
         self.client.force_login(make_user("n", "access_servidores"))
         for url in ("/servidores/programas/", "/servidores/programas/ver/?name=x", "/servidores/programas/ver/export.csv?name=x"):
             self.assertEqual(self.client.get(url).status_code, 403, url)
+
+
+class KindTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+
+        self.client.force_login(make_user("v", "access_servidores", "view_server"))
+        now = timezone.now()
+        self.srv = Server.objects.create(name="srv01", os="Microsoft Windows Server 2022 Standard", last_report=now)
+        self.srv2 = Server.objects.create(name="srv02", os="Windows Server 2019 Datacenter")
+        self.pc = Server.objects.create(name="pc01", os="Microsoft Windows 11 Pro", last_report=now)
+        self.new = Server.objects.create(name="novo")
+        for server in (self.srv, self.pc):
+            InstalledProgram.objects.create(server=server, name="7-Zip", version="23.01", last_seen=now)
+        InstalledProgram.objects.create(server=self.pc, name="Solo no PC", version="1", last_seen=now)
+
+    def test_kind_by_os_name(self):
+        self.assertEqual([s.kind for s in (self.srv, self.srv2, self.pc, self.new)], ["server", "server", "pc", "unknown"])
+        self.assertEqual(self.pc.kind_label, "PC")
+        self.assertEqual(Server(os="windows server 2016").kind, "server")  # sem distinguir maiúsculas
+
+    def test_filter_is_exclusive_and_matches_property(self):
+        from .models import KINDS, kind_filter
+
+        seen = []
+        for code, _ in KINDS:
+            names = sorted(Server.objects.filter(kind_filter(code)).values_list("name", flat=True))
+            self.assertTrue(all(Server.objects.get(name=n).kind == code for n in names), code)
+            seen += names
+        self.assertEqual(sorted(seen), ["novo", "pc01", "srv01", "srv02"])  # cada um em exatamente um tipo
+
+    def test_list_filter_and_column(self):
+        get = lambda q: sorted(s.name for s in self.client.get(f"/servidores/?{q}").context["servers"])  # noqa: E731
+        self.assertEqual(get("kind=server"), ["srv01", "srv02"])
+        self.assertEqual(get("kind=pc"), ["pc01"])
+        self.assertEqual(get("kind=unknown"), ["novo"])
+        self.assertEqual(len(get("")), 4)
+        self.assertEqual(len(get("kind=lixo")), 4)  # valor desconhecido: ignora o filtro
+        self.assertContains(self.client.get("/servidores/"), "Servidores e PCs")
+
+    def test_program_search_and_detail_filter_by_kind(self):
+        g = lambda q: {x["key"]: x["n_servers"] for x in self.client.get(f"/servidores/programas/?{q}").context["page"]}  # noqa: E731
+        self.assertEqual(g(""), {"7-zip": 2, "solo no pc": 1})
+        self.assertEqual(g("kind=server"), {"7-zip": 1})
+        self.assertEqual(g("kind=pc"), {"7-zip": 1, "solo no pc": 1})
+        rows = self.client.get("/servidores/programas/ver/?name=7-zip&kind=pc").context["page"]
+        self.assertEqual([p.server.name for p in rows], ["pc01"])
+        text = self.client.get("/servidores/programas/ver/export.csv?name=7-zip&kind=server").content.decode("utf-8-sig")
+        self.assertIn("srv01", text)
+        self.assertNotIn("pc01", text)
+        self.assertIn("Servidor", text)  # coluna Tipo
+
+    def test_links_keep_the_kind(self):
+        r = self.client.get("/servidores/programas/?kind=pc")
+        self.assertContains(r, "&kind=pc")

@@ -21,6 +21,7 @@ from django.contrib import admin
 from django.shortcuts import redirect
 from django.urls import include, path
 
+from servidores import views as servidores_views
 from signing import views as signing_views
 
 admin.site.site_header = 'InfraHub · Administração'
@@ -40,6 +41,8 @@ def admin_login(request):
 
 urlpatterns = [
     path('api/sign/', signing_views.sign_api, name='api_sign'),  # contrato estável para os pipelines
+    path('api/servers/report/', servidores_views.report_api, name='api_server_report'),
+    path('servidores/', include('servidores.urls')),
     path('certhub/', include('signing.urls')),
     path('certhub/inventory/', include('inventory.urls')),
     path('', include('portal.urls')),

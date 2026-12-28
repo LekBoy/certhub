@@ -66,12 +66,17 @@ def navigation(request):
     if module and any(e["key"] == module.key for e in entries):
         entry = next(e for e in entries if e["key"] == module.key)
         home = {"label": "Início", "url": entry["url"], "icon": ICONS["home"], "active": False}
-        items = [home]
+        items, merged = [home], False
         for it in module.nav:
             if it.perm and not user.has_perm(it.perm):
                 continue
-            items.append({"label": it.label, "url": reverse(it.url_name), "icon": ICONS[it.icon], "active": False})
-        _mark_active(items, path, home["url"])
+            url = reverse(it.url_name)
+            if url == home["url"]:  # o item é a própria página inicial do módulo: não duplicar com «Início»
+                home.update(label=it.label, icon=ICONS[it.icon])
+                merged = True
+                continue
+            items.append({"label": it.label, "url": url, "icon": ICONS[it.icon], "active": False})
+        _mark_active(items, path, None if merged else home["url"])  # fundido: fica ativo em todas as suas páginas
         world = {"key": module.key, "name": entry["name"], "image": entry["image"], "icon": entry["icon"], "items": items}
     elif path.startswith(ADMIN_PREFIX):
         entry = next((e for e in entries if e["key"] == ADMIN_KEY), None)

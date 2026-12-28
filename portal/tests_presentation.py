@@ -29,7 +29,7 @@ class PresentationTests(TestCase):
 
     def test_page_lists_admin_too(self):
         r = self.client.get("/manage/modules/")
-        self.assertEqual([x["key"] for x in r.context["rows"]], ["certhub", "admin"])
+        self.assertEqual([x["key"] for x in r.context["rows"]], ["certhub", "servidores", "admin"])
 
     def test_rename_shows_everywhere_and_can_be_reset(self):
         self.client.post("/manage/modules/certhub/rename/", {"name": "  Assinatura   de código "})
@@ -83,11 +83,13 @@ class PresentationTests(TestCase):
         self.assertIn("/static/img/modules/certhub.svg", self.client.get("/").context["entries"][0]["image"])
 
     def test_reorder(self):
-        self.client.post("/manage/modules/admin/move/up/")
+        for _ in range(2):  # a ordem completa é certhub, servidores, admin (este utilizador não vê o do meio)
+            self.client.post("/manage/modules/admin/move/up/")
         self.assertEqual([k for k, _ in self.entries()], ["admin", "certhub"])
         self.client.post("/manage/modules/admin/move/up/")  # já é o primeiro: não faz nada
         self.assertEqual([k for k, _ in self.entries()], ["admin", "certhub"])
-        self.client.post("/manage/modules/admin/move/down/")
+        for _ in range(2):
+            self.client.post("/manage/modules/admin/move/down/")
         self.assertEqual([k for k, _ in self.entries()], ["certhub", "admin"])
         self.assertEqual(self.client.post("/manage/modules/admin/move/sideways/").status_code, 404)
 

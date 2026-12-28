@@ -61,7 +61,7 @@ No pacote do IIS basta alterar `$HashPacoteIIS`: o hash novo faz o script voltar
 4. **Scope → WMI Filtering** (opcional, ver abaixo).
 5. **Delegation:** só o grupo de administração do AD pode editar a GPO (editar a GPO é executar código em todas as máquinas).
 
-### Regra que executa o script (opção recomendada: script de arranque)
+### Regra que executa o script: script de arranque (só estações de trabalho)
 
 *Computer Configuration → Policies → Windows Settings → Scripts (Startup/Shutdown)* → duplo clique em **Startup**
 → separador **PowerShell Scripts** → **Show Files…** → copie `Instalar-Agente-WMA.ps1` para a pasta que abre → **Add…** → escolha o ficheiro → OK.
@@ -69,7 +69,7 @@ No pacote do IIS basta alterar `$HashPacoteIIS`: o hash novo faz o script voltar
 - Corre **ao arrancar** o computador, antes de alguém iniciar sessão, como SISTEMA.
 - Se o computador não tiver acesso à partilha nesse momento, tenta outra vez no arranque seguinte.
 
-### Alternativa: tarefa imediata (sem reiniciar)
+### Regra que executa o script: tarefa imediata (servidores; também serve para estações)
 
 *Computer Configuration → Preferences → Control Panel Settings → Scheduled Tasks → New → Immediate Task (At least Windows 7)*:
 
@@ -77,6 +77,28 @@ No pacote do IIS basta alterar `$HashPacoteIIS`: o hash novo faz o script voltar
 - Programa: `powershell.exe`; argumentos: `-NoProfile -ExecutionPolicy Bypass -File "\\DOMINIO\NETLOGON\Instalar-Agente-WMA.ps1"`
   (o script tem de estar na pasta NETLOGON do domínio, que só os administradores do domínio podem alterar).
 - Corre no próximo refresco da política (cerca de 90 minutos), sem reiniciar. Para forçar: `gpupdate /force` no computador.
+
+### O script nunca reinicia o computador
+
+Em servidores um reinício não pode acontecer por causa desta GPO. Por isso:
+
+- **Servidores: usar a tarefa imediata** (acima), nunca o script de arranque.
+- O script **não tem comandos de reinício**. Antes de correr o instalador do fornecedor, procura nos ficheiros do pacote (`.ps1`, `.bat`, `.cmd`, `.vbs`)
+  comandos como `Restart-Computer`, `Stop-Computer`, `shutdown`, `Win32Shutdown` ou `-Restart`. Se encontrar, **não instala** e escreve no log o ficheiro e a linha.
+  Para ver isto sem instalar nada: `.\Instalar-Agente-WMA.ps1 -Simular -PartilhaAlternativa <pasta>` e ler `C:\ProgramData\WMA\instalacao.log`.
+- O código de saída **3010** («reinício pendente») conta como sucesso: o agente fica instalado e o log regista que há um reinício pendente. Quando reiniciar fica ao critério de quem administra.
+- Linhas `AVISO msiexec sem /norestart` no log não bloqueiam, mas convém confirmar com o fornecedor que o instalador não reinicia por si.
+- Se o aviso de reinício for só uma palavra num comentário do instalador, e depois de rever o ficheiro à mão, pode pôr `$IgnorarVerificacaoReinicio = $true` no topo do script.
+- **Limite honesto:** o script só consegue ver comandos que estejam escritos nos ficheiros do pacote. Se o próprio instalador (por exemplo, um `.exe` ou `.msi`) pedir um reinício, só o teste num servidor de ensaio o revela.
+
+**Entrar no grupo sem reiniciar o servidor.** A conta do computador só vê o grupo novo quando renova os seus bilhetes Kerberos. Sem reiniciar:
+
+```powershell
+klist -lh 0 -li 0x3e7 purge
+gpupdate /force
+```
+
+Esperar antes que a alteração do grupo se replique no controlador de domínio que o servidor usa. Testar primeiro num servidor menos crítico.
 
 ## 4. Servidores, PCs e portáteis
 

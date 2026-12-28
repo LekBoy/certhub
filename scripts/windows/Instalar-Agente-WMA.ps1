@@ -13,6 +13,14 @@
      pelo mesmo processo. A marca de «já instalado» é o hash do zip (C:\ProgramData\WMA\iis_instalado.txt).
   7. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
+  NUNCA REINICIA O COMPUTADOR (servidores incluídos):
+  - Este script não tem nenhum comando de reinício.
+  - Antes de correr o instalador do fornecedor, procura nos ficheiros do pacote (.ps1, .bat, .cmd, .vbs)
+    comandos que reiniciem ou desliguem a máquina (Restart-Computer, Stop-Computer, shutdown, Win32Shutdown, -Restart).
+    Se encontrar, NÃO instala e regista no log o ficheiro e a linha. Com -Simular dá para ver isto sem instalar nada.
+  - O código de saída 3010 («reinício pendente») conta como sucesso: o agente fica instalado e o log regista
+    que há um reinício pendente, que fica para quando o administrador decidir.
+
   Para atualizar o agente: substituir o .zip na partilha e alterar $VersaoAlvo e $HashPacote neste script
   (no pacote do IIS, só o $HashPacoteIIS).
   Assim, uma troca do ficheiro na partilha, sem alteração deste script na GPO, nunca é instalada.
@@ -43,6 +51,10 @@ $InstaladorIIS     = "WindowsMonitoringExtendedAgentInstallation.ps1"
 
 # Regra de rastreio de pedidos falhados no IIS (opção extra, ainda por validar): deixar $false se o pacote do IIS já tratar disto
 $ConfigurarIIS = $false
+
+# Verificação de reinício: deixar $false. Só passar a $true depois de rever À MÃO os ficheiros apontados no log
+# (por exemplo, quando o aviso é apenas uma palavra num comentário do instalador).
+$IgnorarVerificacaoReinicio = $false
 # ====================================================
 
 $ErrorActionPreference = "Stop"
@@ -101,6 +113,25 @@ function Get-VersaoLocal {
     try { return [version](Get-Content -Path $FicheiroVersaoLocal -TotalCount 1).Trim() } catch { return $null }
 }
 
+function Find-ComandosDeReinicio {
+    # Procura nos ficheiros de script do pacote comandos que reiniciam ou desligam a máquina.
+    # Devolve as linhas encontradas («ficheiro:linha: texto»), ou nada se estiver limpo.
+    param([string]$Pasta)
+    $padrao = 'Restart-Computer|Stop-Computer|\bshutdown(\.exe)?\b|Win32Shutdown|\s-Restart\b'
+    Get-ChildItem -Path $Pasta -Recurse -File -Include *.ps1, *.psm1, *.bat, *.cmd, *.vbs -ErrorAction SilentlyContinue |
+        Select-String -Pattern $padrao |
+        ForEach-Object { "{0}:{1}: {2}" -f $_.Path.Substring($Pasta.Length).TrimStart('\'), $_.LineNumber, $_.Line.Trim() }
+}
+
+function Find-MsiSemNorestart {
+    # Aviso (não bloqueia): chamadas ao msiexec sem /norestart nem REBOOT=ReallySuppress.
+    param([string]$Pasta)
+    Get-ChildItem -Path $Pasta -Recurse -File -Include *.ps1, *.psm1, *.bat, *.cmd -ErrorAction SilentlyContinue |
+        Select-String -Pattern 'msiexec' |
+        Where-Object { $_.Line -notmatch '(?i)/norestart|REBOOT=ReallySuppress' } |
+        ForEach-Object { "{0}:{1}: {2}" -f $_.Path.Substring($Pasta.Length).TrimStart('\'), $_.LineNumber, $_.Line.Trim() }
+}
+
 function Install-Pacote {
     # Copia o zip da partilha, confirma o hash, extrai e corre o instalador. Devolve $true só se tudo correu bem.
     param([string]$Nome, [string]$Zip, [string]$Hash, [string]$NomeInstalador)
@@ -135,19 +166,35 @@ function Install-Pacote {
             return $false
         }
 
+        # Nunca reiniciar: confirmar que o pacote não tem comandos de reinício antes de o correr.
+        $reinicios = @(Find-ComandosDeReinicio -Pasta $destino)
+        foreach ($linha in $reinicios) { Write-Log "[$Nome] REINÍCIO NO PACOTE: $linha" }
+        foreach ($linha in @(Find-MsiSemNorestart -Pasta $destino)) { Write-Log "[$Nome] AVISO msiexec sem /norestart: $linha" }
+
         if ($Simular) {
-            Write-Log "[$Nome] SIMULAÇÃO OK: pacote copiado, hash confirmado, instalador encontrado em $($inst.FullName). Não foi instalado nada."
+            $estado = if ($reinicios.Count -gt 0) { "ATENÇÃO: $($reinicios.Count) comando(s) de reinício no pacote (ver acima); a instalação real seria bloqueada" } else { "sem comandos de reinício no pacote" }
+            Write-Log "[$Nome] SIMULAÇÃO OK: pacote copiado, hash confirmado, instalador encontrado em $($inst.FullName); $estado. Não foi instalado nada."
+            return $false
+        }
+        if ($reinicios.Count -gt 0 -and -not $IgnorarVerificacaoReinicio) {
+            Write-Log "[$Nome] ERRO: o pacote tem comandos que podem reiniciar a máquina. Instalação cancelada (este script nunca reinicia). Rever os ficheiros indicados acima."
             return $false
         }
         Write-Log "[$Nome] A correr o instalador do fornecedor."
         $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
         $proc = Start-Process -FilePath $ps -WorkingDirectory $inst.DirectoryName -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $inst.FullName + '"'))
-        if ($proc.ExitCode -ne 0) {
-            Write-Log "[$Nome] ERRO: o instalador terminou com o código $($proc.ExitCode)."
+        $codigo = $proc.ExitCode
+        if ($codigo -eq 3010) {
+            Write-Log "[$Nome] Instalador terminou com 3010: instalado, REINÍCIO PENDENTE. O script não reinicia; reiniciar quando for conveniente."
+        } elseif ($codigo -eq 1641) {
+            Write-Log "[$Nome] AVISO: o instalador terminou com 1641 (iniciou um reinício por conta própria). Isto não vem deste script; falar com o fornecedor."
+        } elseif ($codigo -ne 0) {
+            Write-Log "[$Nome] ERRO: o instalador terminou com o código $codigo."
             return $false
+        } else {
+            Write-Log "[$Nome] Instalador terminou sem erros."
         }
-        Write-Log "[$Nome] Instalador terminou sem erros."
         return $true
     } finally {
         if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging -ErrorAction SilentlyContinue }

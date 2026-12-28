@@ -1,16 +1,16 @@
-"""Módulo Servidores: estado do agente de monitorização e inventário de software por servidor."""
+"""Módulo «Computadores» (chave interna `servidores`, endereço /servidores/): estado do agente de monitorização e inventário de software por servidor."""
 from portal import modules
 from portal.modules import Module, NavItem
 
 SERVIDORES = Module(
     key="servidores",
-    name="Servidores",
-    description="Servidores com agente de monitorização e software instalado.",
+    name="Computadores",
+    description="Servidores e PCs: estado do agente de monitorização e software instalado.",
     icon="archive",
     url_prefix="/servidores/",
     home_url_name="servidores:list",
     access_perm="servidores.access_servidores",
-    nav=[NavItem("Lista de servidores", "servidores:list", "archive", "servidores.view_server"),
+    nav=[NavItem("Lista de computadores", "servidores:list", "archive", "servidores.view_server"),
          NavItem("Programas", "servidores:programs", "search", "servidores.view_server")],
     # «Importar lista» e «Adicionar servidor» são botões da lista, não itens do menu
     permission_groups=[

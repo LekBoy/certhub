@@ -354,7 +354,7 @@ class MenuTests(TestCase):
     def test_menu_has_the_list_and_programs_only(self):
         self.client.force_login(make_user("adm", "access_servidores", "manage_servers", "view_server"))
         r = self.client.get("/servidores/")
-        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Lista de servidores", "Programas"])
+        self.assertEqual([i["label"] for i in r.context["nav_world"]["items"]], ["Lista de computadores", "Programas"])
         self.assertTrue(r.context["nav_world"]["items"][0]["active"])
         self.assertFalse(r.context["nav_world"]["items"][1]["active"])
         self.assertContains(r, "Adicionar servidor")  # continua como botão da lista

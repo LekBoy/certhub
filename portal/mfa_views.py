@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from . import lockout, mfa
 from .audit import audit, record_event
 from .clientip import client_ip
-from .manage import _can_edit_user
+from .manage._common import _can_edit_user
 from .models import SecuritySettings, UserProfile
 from .pagination import paginate
 from .permissions import perm_required

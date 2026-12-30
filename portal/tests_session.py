@@ -132,7 +132,7 @@ class PasswordPolicyTests(TestCase):
         self.assertEqual(self.client.get("/account/").status_code, 302)
 
     def test_temporary_passwords_are_at_least_16_chars(self):
-        from .manage import _temp_password
+        from .manage._common import _temp_password
 
         self.assertGreaterEqual(len(_temp_password(self.user)), 16)
 

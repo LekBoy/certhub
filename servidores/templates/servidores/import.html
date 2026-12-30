@@ -16,7 +16,7 @@
   <form method="post" enctype="multipart/form-data" autocomplete="off" class="card flex flex-col gap-4 p-6">
     {% csrf_token %}
     <h2 class="font-semibold text-slate-900">Ficheiro CSV</h2>
-    <p class="text-sm text-slate-600">Só estes servidores podem enviar relatórios, e só do IP indicado (se estiver preenchido). Repetir a importação é seguro: atualiza e não duplica. Não remove servidores.</p>
+    <p class="text-sm text-slate-600">Só estes computadores podem enviar relatórios. Repetir a importação atualiza, não duplica nem remove.</p>
     <input type="file" name="file" accept=".csv,text/csv" required class="block w-full text-sm text-slate-700">
     <details class="text-sm text-slate-600">
       <summary class="cursor-pointer font-medium text-slate-700">Como gerar o CSV a partir do grupo da GPO</summary>

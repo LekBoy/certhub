@@ -1,16 +1,14 @@
-import csv
 from datetime import timedelta
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from portal.audit import audit
+from portal.csvutil import csv_response
 from portal.pagination import paginate
 from portal.permissions import perm_required
 
@@ -73,29 +71,25 @@ def inventory_list(request):
     })
 
 
-def _csv_safe(value):
-    value = "" if value is None else str(value)
-    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
-
-
 @perm_required(VIEW)
 def inventory_export(request):
-    qs, _ = _filtered(request)
-    resp = HttpResponse(content_type="text/csv; charset=utf-8")
-    resp["Content-Disposition"] = 'attachment; filename="inventario-certificados.csv"'
-    resp.write("﻿")  # Excel reconhece UTF-8
-    w = csv.writer(resp, delimiter=";")
-    w.writerow(["Nome", "Tipo", "Servidores", "IPs", "Aplicações", "Responsável", "Titular", "Emissor", "Série",
-                "SHA-1", "SHA-256", "Válido desde", "Expira em", "Dias restantes", "Estado", "Chave", "SAN"])
-    for c in qs:
-        us = list(c.usages.all())
-        join = lambda values: "; ".join(dict.fromkeys(v for v in values if v))  # noqa: E731
-        w.writerow([_csv_safe(x) for x in (
-            c.name, c.get_cert_type_display(), join(u.hostname for u in us), join(u.endpoint for u in us),
-            join(u.application for u in us), c.owner, c.subject, c.issuer, c.serial_number, c.sha1, c.sha256,
-            c.not_before.date().isoformat(), c.not_after.date().isoformat(), c.days_left, c.status, c.key_info,
-            ", ".join(c.san_list))])
-    return resp
+    certificates, _ = _filtered(request)
+    header = ["Nome", "Tipo", "Servidores", "IPs", "Aplicações", "Responsável", "Titular", "Emissor", "Série",
+              "SHA-1", "SHA-256", "Válido desde", "Expira em", "Dias restantes", "Estado", "Chave", "SAN"]
+    return csv_response("inventario-certificados.csv", header, (_export_row(c) for c in certificates))
+
+
+def _join_unique(values) -> str:
+    return "; ".join(dict.fromkeys(v for v in values if v))
+
+
+def _export_row(c) -> tuple:
+    usages = list(c.usages.all())
+    return (
+        c.name, c.get_cert_type_display(), _join_unique(u.hostname for u in usages),
+        _join_unique(u.endpoint for u in usages), _join_unique(u.application for u in usages), c.owner, c.subject,
+        c.issuer, c.serial_number, c.sha1, c.sha256, c.not_before.date().isoformat(), c.not_after.date().isoformat(),
+        c.days_left, c.status, c.key_info, ", ".join(c.san_list))
 
 
 USAGE_KEYS = ("hostname", "ip_address", "port", "application", "environment")

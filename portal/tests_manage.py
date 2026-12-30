@@ -434,7 +434,6 @@ class PfxUploadTests(ManageBase):
         self.assertIn("pfx_file", r.context["form"].errors)
 
     def test_duplicate_between_cer_and_pfx(self):
-        from cryptography import x509
         from cryptography.hazmat.primitives.serialization import Encoding
         from cryptography.hazmat.primitives.serialization.pkcs12 import load_pkcs12
         pfx = make_pfx()

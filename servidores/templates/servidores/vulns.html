@@ -3,7 +3,7 @@
 {% block heading %}Vulnerabilidades{% endblock %}
 {% block actions %}{% if perms.servidores.manage_vulnerabilities %}<div class="flex gap-2"><a href="{% url 'servidores:vuln_recipients' %}" class="btn-secondary">Destinatários</a><a href="{% url 'servidores:vuln_add' %}" class="btn-primary">Declarar vulnerabilidade</a></div>{% endif %}{% endblock %}
 {% block content %}
-<p class="mb-4 text-sm text-slate-600">Regras declaradas à mão, cruzadas com o software instalado. «Não aparece» não quer dizer «não tem»: programas portáteis, bibliotecas dentro de outros produtos e computadores sem contacto recente não são vistos.</p>
+<p class="mb-4 text-sm text-slate-600">Cruzadas com o software instalado. «Não aparece» não quer dizer «não tem»: programas portáteis e bibliotecas embutidas não são vistos.</p>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
 <table class="table">
   <thead><tr><th class="th">Vulnerabilidade</th><th class="th">Gravidade</th><th class="th">Versões afetadas</th><th class="th">Servidores</th><th class="th">PCs</th><th class="th">Por rever</th></tr></thead>

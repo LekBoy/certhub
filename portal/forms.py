@@ -1,7 +1,6 @@
 import re
 
 from django import forms
-from django.contrib.auth import password_validation
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import Group, User
 from django.core.exceptions import ValidationError
@@ -15,7 +14,7 @@ from signing.models import SigningCertificate, SiteSettings
 
 from . import modules
 from .models import NotificationSettings
-from .permissions import PLATFORM_PERMISSION_GROUPS, all_permission_codes, permission_objects
+from .permissions import PLATFORM_PERMISSION_GROUPS, permission_objects
 
 INPUT = "input"
 CHECK = "h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"

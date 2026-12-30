@@ -9,7 +9,6 @@ from signing.models import SigningCertificate, SigningToken
 
 from .models import AuditEvent, NotificationLog
 from .pagination import paginate
-from .tests_modules import make_user
 
 
 class PaginateHelperTests(TestCase):

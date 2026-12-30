@@ -20,7 +20,6 @@
 
   <section class="card p-6">
     <h2 class="font-semibold text-slate-900">Membros</h2>
-    <p class="mb-4 mt-1 text-sm text-slate-600">Os utilizadores deste grupo recebem as permissões escolhidas acima.</p>
     {% for e in form.members.errors %}<p class="mb-2 text-xs text-red-600">{{ e }}</p>{% endfor %}
     {% include "_dual_list.html" with name="members" available=member_available chosen=member_chosen rules="" title_available="Utilizadores disponíveis" title_chosen="Membros do grupo" %}
   </section>

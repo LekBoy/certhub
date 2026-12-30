@@ -1,5 +1,4 @@
 """Administração dentro do CertHub: utilizadores, grupos, tokens, definições e auditoria."""
-import csv
 import datetime
 import json
 import os
@@ -20,6 +19,7 @@ from django.views.decorators.http import require_POST
 from signing.models import SigningToken, SiteSettings
 
 from .audit import audit
+from .csvutil import csv_response
 from .forms import GroupForm, NotificationSettingsForm, PasswordForm, SiteSettingsForm, UserForm
 from .models import AuditEvent, NotificationLog, NotificationSettings, UserProfile
 from . import modules, notify, presentation
@@ -453,21 +453,11 @@ def audit_export(request, fmt):
                  "user": e.username, "action": e.action, "target": e.target, "detail": e.detail,
                  "ip": e.ip_address} for e in rows]
         resp = HttpResponse(json.dumps(data, ensure_ascii=False, indent=1), content_type="application/json")
-    else:
-        resp = HttpResponse(content_type="text/csv; charset=utf-8")
-        resp.write("\ufeff")
-        w = csv.writer(resp, delimiter=";")
-        w.writerow(["data", "módulo", "utilizador", "ação", "alvo", "detalhe", "ip"])
-        for e in rows:
-            w.writerow([_csv_safe(x) for x in (e.created_at.strftime("%Y-%m-%d %H:%M:%S"), names.get(e.module, e.module),
-                                              e.username, e.action, e.target, e.detail, e.ip_address or "")])
-    resp["Content-Disposition"] = f'attachment; filename="auditoria.{fmt}"'
-    return resp
-
-
-def _csv_safe(v):
-    v = str(v)
-    return "'" + v if v[:1] in "=+-@\t\r" else v  # evita injeção de fórmulas no Excel
+        resp["Content-Disposition"] = 'attachment; filename="auditoria.json"'
+        return resp
+    csv_rows = ((e.created_at.strftime("%Y-%m-%d %H:%M:%S"), names.get(e.module, e.module), e.username, e.action,
+                 e.target, e.detail, e.ip_address or "") for e in rows)
+    return csv_response("auditoria.csv", ["data", "módulo", "utilizador", "ação", "alvo", "detalhe", "ip"], csv_rows)
 
 
 # ------------------------------------------------------------------------- conta

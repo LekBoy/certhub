@@ -1,10 +1,9 @@
-import csv
 from datetime import timedelta
 
 from django.contrib import messages
 from django.db.models import Count, Min, Q
 from django.db.models.functions import Lower
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -13,6 +12,7 @@ from django.utils import timezone
 from portal import modules, ratelimit
 from portal.audit import audit, record_event
 from portal.clientip import client_ip
+from portal.csvutil import csv_response
 from portal.pagination import paginate
 from portal.permissions import perm_required
 
@@ -77,9 +77,8 @@ VIEW = "servidores.view_server"
 RECENT_DAYS = 30
 
 
-def _csv_safe(value):
-    value = "" if value is None else str(value)
-    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+def _last_contact(server) -> str:
+    return timezone.localtime(server.last_report).strftime("%Y-%m-%d %H:%M") if server.last_report else ""
 
 
 @perm_required(VIEW)
@@ -161,18 +160,14 @@ def server_detail(request, pk):
 @perm_required(VIEW)
 def server_programs_export(request, pk):
     server = get_object_or_404(Server, pk=pk, is_active=True)
-    qs, _ = _programs(server, request)
-    resp = HttpResponse(content_type="text/csv; charset=utf-8")
-    resp["Content-Disposition"] = f'attachment; filename="programas-{server.name}.csv"'
-    resp.write("\ufeff")  # Excel reconhece UTF-8
-    w = csv.writer(resp, delimiter=";")
-    w.writerow(["Servidor", "Programa", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Visto pela 1.ª vez", "Removido em"])
-    for p in qs:
-        w.writerow([_csv_safe(x) for x in (
-            server.name, p.name, p.version, p.publisher, p.install_date, p.get_scope_display(),
-            timezone.localtime(p.first_seen).strftime("%Y-%m-%d"),
-            timezone.localtime(p.removed_at).strftime("%Y-%m-%d") if p.removed_at else "")])
-    return resp
+    programs, _ = _programs(server, request)
+    rows = (
+        (server.name, p.name, p.version, p.publisher, p.install_date, p.get_scope_display(),
+         timezone.localtime(p.first_seen).strftime("%Y-%m-%d"),
+         timezone.localtime(p.removed_at).strftime("%Y-%m-%d") if p.removed_at else "")
+        for p in programs)
+    header = ["Servidor", "Programa", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Visto pela 1.ª vez", "Removido em"]
+    return csv_response(f"programas-{server.name}.csv", header, rows)
 
 
 def _active_programs():
@@ -241,18 +236,14 @@ def program_detail(request):
 
 @perm_required(VIEW)
 def program_export(request):
-    key, qs, _, _ = _program_rows(request)
-    resp = HttpResponse(content_type="text/csv; charset=utf-8")
-    resp["Content-Disposition"] = 'attachment; filename="programa-servidores.csv"'
-    resp.write("\ufeff")  # Excel reconhece UTF-8
-    w = csv.writer(resp, delimiter=";")
-    w.writerow(["Programa", "Servidor", "Tipo", "IP", "Versão", "Fabricante", "Data de instalação", "Âmbito", "Último contacto do servidor"])
-    for p in qs:
-        w.writerow([_csv_safe(x) for x in (
-            p.name, p.server.name, p.server.kind_label, p.server.ip_address or "", p.version, p.publisher, p.install_date,
-            p.get_scope_display(),
-            timezone.localtime(p.server.last_report).strftime("%Y-%m-%d %H:%M") if p.server.last_report else "")])
-    return resp
+    _, installs, _, _ = _program_rows(request)
+    rows = (
+        (p.name, p.server.name, p.server.kind_label, p.server.ip_address or "", p.version, p.publisher, p.install_date,
+         p.get_scope_display(), _last_contact(p.server))
+        for p in installs)
+    header = ["Programa", "Servidor", "Tipo", "IP", "Versão", "Fabricante", "Data de instalação", "Âmbito",
+              "Último contacto do servidor"]
+    return csv_response("programa-servidores.csv", header, rows)
 
 
 @perm_required("servidores.manage_servers")
@@ -327,20 +318,15 @@ def vuln_detail(request, pk):
 @perm_required(VIEW_VULN)
 def vuln_export(request, pk):
     vuln = get_object_or_404(Vulnerability, pk=pk)
-    rows, _ = _vuln_rows(request, vuln)
-    resp = HttpResponse(content_type="text/csv; charset=utf-8")
-    resp["Content-Disposition"] = f'attachment; filename="vulnerabilidade-{vuln.pk}.csv"'
-    resp.write("\ufeff")  # Excel reconhece UTF-8
-    w = csv.writer(resp, delimiter=";")
-    w.writerow(["Vulnerabilidade", "Computador", "Tipo", "IP", "Programa", "Versão instalada", "Estado", "Instalado desde",
-                "Último contacto"])
-    for p, st in rows:
-        w.writerow([_csv_safe(x) for x in (
-            vuln.title, p.server.name, p.server.kind_label, p.server.ip_address or "", p.name, p.version,
-            "Afetado" if st == versions.AFFECTED else "Versão não comparável",
-            timezone.localtime(p.first_seen).strftime("%Y-%m-%d"),
-            timezone.localtime(p.server.last_report).strftime("%Y-%m-%d %H:%M") if p.server.last_report else "")])
-    return resp
+    matches, _ = _vuln_rows(request, vuln)
+    rows = (
+        (vuln.title, p.server.name, p.server.kind_label, p.server.ip_address or "", p.name, p.version,
+         "Afetado" if state == versions.AFFECTED else "Versão não comparável",
+         timezone.localtime(p.first_seen).strftime("%Y-%m-%d"), _last_contact(p.server))
+        for p, state in matches)
+    header = ["Vulnerabilidade", "Computador", "Tipo", "IP", "Programa", "Versão instalada", "Estado", "Instalado desde",
+              "Último contacto"]
+    return csv_response(f"vulnerabilidade-{vuln.pk}.csv", header, rows)
 
 
 @perm_required(MANAGE_VULN)

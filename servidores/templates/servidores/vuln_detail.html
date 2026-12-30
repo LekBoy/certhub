@@ -17,11 +17,11 @@
   <div class="card p-5"><dt class="stat-label">Versão não comparável</dt><dd class="stat-value">{{ summary.unknown }}</dd></div>
 </dl>
 <form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
-  <select name="kind" class="select">
+  <select name="kind" class="select" aria-label="Servidores e PCs">
     <option value="">Servidores e PCs</option>
     {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <select name="state" class="select">
+  <select name="state" class="select" aria-label="Afetados e por rever">
     <option value="">Afetados e por rever</option>
     <option value="affected" {% if filters.state == "affected" %}selected{% endif %}>Só afetados</option>
     <option value="unknown" {% if filters.state == "unknown" %}selected{% endif %}>Só versão não comparável</option>
@@ -50,9 +50,9 @@
 {% if perms.servidores.manage_vulnerabilities %}
 <section class="card mt-6 p-5 text-sm">
   <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Avisar por e-mail</h2><p class="text-xs text-slate-500">Resumo, sem nomes de computadores, para os <a href="{% url 'servidores:vuln_recipients' %}" class="text-brand-600 hover:underline">destinatários ativos</a>.</p></div>
-  <form method="post" action="{% url 'servidores:vuln_send' vuln.pk %}" onsubmit="return confirm('Enviar o resumo por e-mail aos destinatários ativos?');">{% csrf_token %}<button class="btn-primary" type="submit">Enviar resumo</button></form></div>
+  <form method="post" action="{% url 'servidores:vuln_send' vuln.pk %}" data-confirm="Enviar o resumo por e-mail aos destinatários ativos?">{% csrf_token %}<button class="btn-primary" type="submit">Enviar resumo</button></form></div>
   {% if emails %}<ul class="mt-3 space-y-1 text-xs text-slate-600">{% for e in emails %}<li>{{ e.at|date:"d/m/Y H:i" }} · {{ e.sent_by|default:"—" }} · {% if e.ok %}enviado a {{ e.recipients }}{% else %}<span class="text-red-600">falhou: {{ e.error }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
 </section>
-<form method="post" action="{% url 'servidores:vuln_delete' vuln.pk %}" class="mt-6 text-right" onsubmit="return confirm('Apagar esta vulnerabilidade?');">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Apagar vulnerabilidade</button></form>
+<form method="post" action="{% url 'servidores:vuln_delete' vuln.pk %}" class="mt-6 text-right" data-confirm="Apagar esta vulnerabilidade?">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Apagar vulnerabilidade</button></form>
 {% endif %}
 {% endblock %}

@@ -27,11 +27,11 @@
 {% else %}
 <form method="get" class="mb-5 grid gap-3 sm:grid-cols-3 2xl:grid-cols-6">
   <input type="search" name="q" value="{{ f.q }}" placeholder="Pesquisar…" class="input">
-  <select name="module" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os módulos</option>{% for k, n in module_choices %}<option value="{{ k }}" {% if f.module == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
-  <select name="user" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os utilizadores</option>{% for u in users %}<option value="{{ u }}" {% if f.user == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select>
-  <select name="action" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todas as ações</option>{% for a in action_choices %}<option value="{{ a }}" {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
-  <input type="date" name="from" value="{{ f.from }}" title="Desde" class="block w-full rounded-lg border-slate-300 text-sm">
-  <div class="flex gap-2"><input type="date" name="to" value="{{ f.to }}" title="Até" class="block w-full rounded-lg border-slate-300 text-sm"><button class="btn-secondary" type="submit">Filtrar</button></div>
+  <select name="module" class="input" aria-label="Módulo"><option value="">Todos os módulos</option>{% for k, n in module_choices %}<option value="{{ k }}" {% if f.module == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <select name="user" class="input" aria-label="Utilizador"><option value="">Todos os utilizadores</option>{% for u in users %}<option value="{{ u }}" {% if f.user == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select>
+  <select name="action" class="input" aria-label="Ação"><option value="">Todas as ações</option>{% for a in action_choices %}<option value="{{ a }}" {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+  <input type="date" name="from" value="{{ f.from }}" title="Desde" aria-label="Desde" class="input">
+  <div class="flex gap-2"><input type="date" name="to" value="{{ f.to }}" title="Até" aria-label="Até" class="input"><button class="btn-secondary" type="submit">Filtrar</button></div>
 </form>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
 <table class="table">

@@ -68,7 +68,7 @@
 
 <div class="pt-16 {% if nav_world %}lg:pl-64{% endif %}">
   {% block pagebar %}
-  <div class="sticky top-16 z-20 flex h-16 items-center gap-4 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6 lg:px-8">
+  <div class="sticky top-16 z-20 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
     <h1 class="text-lg font-semibold text-slate-900">{% block heading %}{% endblock %}</h1>
     <div class="ml-auto">{% block actions %}{% endblock %}</div>
   </div>

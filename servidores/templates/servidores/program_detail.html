@@ -16,12 +16,12 @@
 </section>
 <form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
   <input type="hidden" name="name" value="{{ filters.name }}">
-  <select name="kind" class="select">
+  <select name="kind" class="select" aria-label="Servidores e PCs">
     <option value="">Servidores e PCs</option>
     {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   <input type="search" name="v" value="{{ filters.v }}" placeholder="Versão começa por… (ex.: 1.1.1)" class="input lg:flex-1">
-  <select name="scope" class="select">
+  <select name="scope" class="select" aria-label="Máquina e utilizador">
     <option value="">Máquina e utilizador</option>
     <option value="machine" {% if filters.scope == "machine" %}selected{% endif %}>Só máquina</option>
     <option value="user" {% if filters.scope == "user" %}selected{% endif %}>Só utilizador</option>

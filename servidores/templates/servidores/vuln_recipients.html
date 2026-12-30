@@ -26,7 +26,7 @@
     <tr><td class="td">{{ r.email }}</td><td class="td">{{ r.name|default:"—" }}</td>
       <td class="td">{% if r.is_active %}<span class="badge-green">Ativo</span>{% else %}<span class="badge-slate">Desativado</span>{% endif %}</td>
       <td class="td text-right"><form method="post" action="{% url 'servidores:vuln_recipient_toggle' r.pk %}" class="inline">{% csrf_token %}<button class="text-xs text-brand-600 hover:underline" type="submit">{% if r.is_active %}Desativar{% else %}Ativar{% endif %}</button></form>
-        <form method="post" action="{% url 'servidores:vuln_recipient_delete' r.pk %}" class="ml-3 inline" onsubmit="return confirm('Remover este destinatário?');">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Remover</button></form></td></tr>
+        <form method="post" action="{% url 'servidores:vuln_recipient_delete' r.pk %}" class="ml-3 inline" data-confirm="Remover este destinatário?">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Remover</button></form></td></tr>
   {% empty %}<tr><td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">Ainda não há destinatários.</td></tr>{% endfor %}
   </tbody>
 </table></div></div>

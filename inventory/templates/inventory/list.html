@@ -17,21 +17,21 @@
 
 <form method="get" class="mb-5 mt-8 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
   <input type="search" name="q" value="{{ filters.q }}" placeholder="Nome, domínio, IP, servidor, aplicação…" class="input lg:min-w-[14rem] lg:flex-1">
-  <select name="type" class="select">
+  <select name="type" class="select" aria-label="Todos os tipos">
     <option value="">Todos os tipos</option>
     {% for value, label in types %}<option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <select name="status" class="select">
+  <select name="status" class="select" aria-label="Todos os estados">
     <option value="">Todos os estados</option>
     <option value="ok" {% if filters.status == "ok" %}selected{% endif %}>Válidos</option>
     <option value="expiring" {% if filters.status == "expiring" %}selected{% endif %}>A expirar</option>
     <option value="expired" {% if filters.status == "expired" %}selected{% endif %}>Expirados</option>
   </select>
-  <select name="server" class="select">
+  <select name="server" class="select" aria-label="Todos os servidores">
     <option value="">Todos os servidores</option>
     {% for s in servers %}<option value="{{ s }}" {% if filters.server == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
   </select>
-  <select name="app" class="select">
+  <select name="app" class="select" aria-label="Todas as aplicações">
     <option value="">Todas as aplicações</option>
     {% for a in apps %}<option value="{{ a }}" {% if filters.app == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
   </select>

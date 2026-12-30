@@ -90,7 +90,7 @@ class DomainsForm(TailwindMixin, forms.ModelForm):
     class Meta:
         model = VulnSettings
         fields = ["allowed_domains"]
-        widgets = {"allowed_domains": forms.Textarea(attrs={"rows": 2})}
+        widgets = {"allowed_domains": forms.Textarea(attrs={"rows": 2, "aria-label": "Domínios permitidos"})}
 
     def clean_allowed_domains(self):
         raw = self.cleaned_data["allowed_domains"].replace(",", "\n").splitlines()

@@ -16,12 +16,12 @@
 </section>
 <form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
   <input type="hidden" name="name" value="{{ filters.name }}">
-  <select name="kind" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="kind" class="select">
     <option value="">Servidores e PCs</option>
     {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <input type="search" name="v" value="{{ filters.v }}" placeholder="Versão começa por… (ex.: 1.1.1)" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:flex-1">
-  <select name="scope" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="v" value="{{ filters.v }}" placeholder="Versão começa por… (ex.: 1.1.1)" class="input lg:flex-1">
+  <select name="scope" class="select">
     <option value="">Máquina e utilizador</option>
     <option value="machine" {% if filters.scope == "machine" %}selected{% endif %}>Só máquina</option>
     <option value="user" {% if filters.scope == "user" %}selected{% endif %}>Só utilizador</option>
@@ -29,9 +29,9 @@
   <button class="btn-secondary" type="submit">Filtrar</button>
 </form>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Computador</th><th class="th">Versão</th><th class="th">Instalado em</th><th class="th">Âmbito</th><th class="th">Estado do servidor</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Computador</th><th class="th">Versão</th><th class="th">Instalado em</th><th class="th">Âmbito</th><th class="th">Estado do servidor</th></tr></thead>
+  <tbody>
   {% for p in page %}
     <tr class="hover:bg-slate-50">
       <td class="td"><a href="{% url 'servidores:detail' p.server.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ p.server.name }}</a><div class="text-xs text-slate-500">{{ p.server.ip_address|default:"" }}{% if p.server.os %} · {{ p.server.kind_label }}{% endif %}</div></td>
@@ -41,7 +41,7 @@
       <td class="td"><span class="{{ p.server.status_class }}">{{ p.server.status_label }}</span></td>
     </tr>
   {% empty %}
-    <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">Nenhuma instalação corresponde aos filtros.</td></tr>
+    <tr><td colspan="5" class="empty">Nenhuma instalação corresponde aos filtros.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

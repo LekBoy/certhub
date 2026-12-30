@@ -23,8 +23,8 @@
       <p class="mt-1 text-sm text-slate-500">Escreva o código de 6 dígitos da sua app de autenticação, ou um código de recuperação.</p>
       <form method="post" class="mt-8 space-y-5">
         {% csrf_token %}
-        {% if ip_blocked %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">Demasiadas tentativas falhadas a partir deste computador. Tente novamente dentro de alguns minutos.</div>
-        {% elif error %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ error }}</div>{% endif %}
+        {% if ip_blocked %}<div class="alert-error">Demasiadas tentativas falhadas a partir deste computador. Tente novamente dentro de alguns minutos.</div>
+        {% elif error %}<div class="alert-error">{{ error }}</div>{% endif %}
         <div><label class="label" for="id_code">Código</label>
           <input class="block w-full rounded-lg border-slate-300 text-center text-lg tracking-widest shadow-sm focus:border-brand-500 focus:ring-brand-500" type="text" name="code" id="id_code" autofocus autocomplete="one-time-code" inputmode="text" maxlength="20" required></div>
         <button class="btn-primary w-full" type="submit">Verificar</button>

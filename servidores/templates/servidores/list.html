@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Servidores{% endblock %}
-{% block heading %}Servidores{% endblock %}
+{% block title %}Computadores{% endblock %}
+{% block heading %}Computadores{% endblock %}
 {% block actions %}{% if perms.servidores.manage_servers %}<div class="flex gap-2"><a href="{% url 'servidores:import' %}" class="btn-secondary">Importar lista</a><a href="{% url 'servidores:add' %}" class="btn-primary">Adicionar servidor</a></div>{% endif %}{% endblock %}
 {% block content %}
 <dl class="grid grid-cols-2 gap-4 lg:grid-cols-6">
   {% for code, label, n, color in cards %}
-  <a href="{% url 'servidores:list' %}{% if code %}?status={{ code }}{% endif %}" class="card p-5 {% if filters.status == code %}ring-2 ring-brand-500{% endif %}"><dt class="text-sm text-slate-500">{{ label }}</dt><dd class="mt-2 text-3xl font-semibold {{ color }}">{{ n }}</dd></a>
+  <a href="{% url 'servidores:list' %}{% if code %}?status={{ code }}{% endif %}" class="card p-5 {% if filters.status == code %}ring-2 ring-brand-500{% endif %}"><dt class="stat-label">{{ label }}</dt><dd class="stat-value {{ color }}">{{ n }}</dd></a>
   {% endfor %}
 </dl>
 <p class="mt-2 text-xs text-slate-500">«Sem contacto» = sem relatório há mais de {{ stale_days }} dias.</p>
 
 <form method="get" class="mb-5 mt-6 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-  <input type="search" name="q" value="{{ filters.q }}" placeholder="Nome ou IP…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:min-w-[14rem] lg:flex-1">
-  <select name="status" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Nome ou IP…" class="input lg:min-w-[14rem] lg:flex-1">
+  <select name="status" class="select">
     <option value="">Todos os estados</option>
     {% for code, label, css in statuses %}<option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <select name="kind" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="kind" class="select">
     <option value="">Servidores e PCs</option>
     {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <select name="iis" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="iis" class="select">
     <option value="">Com ou sem IIS</option>
     <option value="yes" {% if filters.iis == "yes" %}selected{% endif %}>Com IIS</option>
     <option value="no" {% if filters.iis == "no" %}selected{% endif %}>Sem IIS</option>
   </select>
-  <select name="os" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="os" class="select">
     <option value="">Todos os sistemas</option>
     {% for s in systems %}<option value="{{ s }}" {% if filters.os == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
   </select>
@@ -33,9 +33,9 @@
 </form>
 
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Computador</th><th class="th">Tipo</th><th class="th">Estado</th><th class="th">Agente</th><th class="th">Programas</th><th class="th">Alterações (30 d)</th><th class="th">Último contacto</th><th class="th"></th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Computador</th><th class="th">Tipo</th><th class="th">Estado</th><th class="th">Agente</th><th class="th">Programas</th><th class="th">Alterações (30 d)</th><th class="th">Último contacto</th><th class="th"></th></tr></thead>
+  <tbody>
   {% for s in servers %}
     <tr class="hover:bg-slate-50">
       <td class="td"><a href="{% url 'servidores:detail' s.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ s.name }}</a>
@@ -49,7 +49,7 @@
       <td class="td text-right"><a href="{% url 'servidores:detail' s.pk %}" class="btn-secondary !px-3 !py-1.5">Detalhes</a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="8" class="px-5 py-12 text-center text-sm text-slate-500">{% if total %}Nenhum servidor corresponde aos filtros.{% else %}Ainda não há servidores.{% if perms.servidores.manage_servers %} <a href="{% url 'servidores:add' %}" class="font-medium text-brand-600">Adicione um</a> ou <a href="{% url 'servidores:import' %}" class="font-medium text-brand-600">importe a lista</a>.{% endif %}{% endif %}</td></tr>
+    <tr><td colspan="8" class="empty">{% if total %}Nenhum servidor corresponde aos filtros.{% else %}Ainda não há servidores.{% if perms.servidores.manage_servers %} <a href="{% url 'servidores:add' %}" class="font-medium text-brand-600">Adicione um</a> ou <a href="{% url 'servidores:import' %}" class="font-medium text-brand-600">importe a lista</a>.{% endif %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

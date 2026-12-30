@@ -17,7 +17,7 @@ from . import modules
 from .models import NotificationSettings
 from .permissions import PLATFORM_PERMISSION_GROUPS, all_permission_codes, permission_objects
 
-INPUT = "block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500"
+INPUT = "input"
 CHECK = "h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
 
 

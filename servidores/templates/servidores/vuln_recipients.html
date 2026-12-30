@@ -19,9 +19,9 @@
 </div>
 {% if blocked %}<p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Estes destinatários ativos não recebem avisos porque o domínio já não é permitido: {{ blocked|join:", " }}.</p>{% endif %}
 <div class="card mt-5 overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">E-mail</th><th class="th">Nome</th><th class="th">Estado</th><th class="th"></th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">E-mail</th><th class="th">Nome</th><th class="th">Estado</th><th class="th"></th></tr></thead>
+  <tbody>
   {% for r in recipients %}
     <tr><td class="td">{{ r.email }}</td><td class="td">{{ r.name|default:"—" }}</td>
       <td class="td">{% if r.is_active %}<span class="badge-green">Ativo</span>{% else %}<span class="badge-slate">Desativado</span>{% endif %}</td>

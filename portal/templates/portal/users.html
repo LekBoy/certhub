@@ -7,13 +7,13 @@
 </div>{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex flex-col gap-3 sm:flex-row">
-  <input type="search" name="q" value="{{ q }}" placeholder="Nome, utilizador ou e-mail…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:max-w-sm">
-  <select name="status" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ q }}" placeholder="Nome, utilizador ou e-mail…" class="input sm:max-w-sm">
+  <select name="status" class="select">
     <option value="">Todos os estados</option>
     <option value="active" {% if status == "active" %}selected{% endif %}>Ativos</option>
     <option value="inactive" {% if status == "inactive" %}selected{% endif %}>Desativados</option>
   </select>
-  <select name="group" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="group" class="select">
     <option value="">Todos os grupos</option>
     {% for g in groups %}<option value="{{ g.pk }}" {% if group == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
   </select>
@@ -21,9 +21,9 @@
 </form>
 <div class="card overflow-hidden">
   <div class="overflow-x-auto">
-  <table class="min-w-full divide-y divide-slate-200">
-    <thead class="bg-slate-50"><tr><th class="th">Utilizador</th><th class="th">Grupos</th><th class="th">Estado</th><th class="th">Último acesso</th><th class="th">Assinaturas</th><th class="th"></th></tr></thead>
-    <tbody class="divide-y divide-slate-100">
+  <table class="table">
+    <thead><tr><th class="th">Utilizador</th><th class="th">Grupos</th><th class="th">Estado</th><th class="th">Último acesso</th><th class="th">Assinaturas</th><th class="th"></th></tr></thead>
+    <tbody>
     {% for u in page %}
       <tr>
         <td class="td"><div class="font-medium text-slate-900">{{ u.get_full_name|default:u.username }}{% if u.is_superuser %} <span class="badge-amber ml-1">Superadmin</span>{% endif %}</div>
@@ -35,7 +35,7 @@
         <td class="td text-right"><a href="{% url 'portal:user_edit' u.pk %}" class="btn-secondary !px-3 !py-1.5">Editar</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">Nenhum utilizador encontrado.</td></tr>
+      <tr><td colspan="6" class="empty">Nenhum utilizador encontrado.</td></tr>
     {% endfor %}
     </tbody>
   </table>

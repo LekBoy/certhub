@@ -110,8 +110,9 @@ def server_list(request):
         qs = qs.filter(os=os_name)
     page, keep = paginate(request, qs)
     systems = sorted(set(base.exclude(os="").values_list("os", flat=True)))
-    cards = [("", "Total", counts["total"], "text-slate-900")] + [
-        (code, label, counts[code], {"ok": "text-emerald-600", "never": "text-slate-900"}.get(code, "text-red-600" if counts[code] else "text-slate-900"))
+    problem = {"ok": "text-emerald-600", "never": ""}
+    cards = [("", "Total", counts["total"], "")] + [
+        (code, label, counts[code], problem.get(code, "text-red-600" if counts[code] else ""))
         for code, label, _ in STATUSES]
     return render(request, "servidores/list.html", {
         "servers": page, "page": page, "keep": keep, "total": counts["total"], "cards": cards, "statuses": STATUSES,

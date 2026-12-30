@@ -3,8 +3,8 @@
 {% block heading %}Histórico de assinaturas{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex flex-col gap-3 sm:flex-row">
-  <input type="search" name="q" value="{{ q }}" placeholder="Ficheiro, SHA-256{% if all_users %} ou utilizador{% endif %}…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 sm:max-w-sm">
-  <select name="status" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ q }}" placeholder="Ficheiro, SHA-256{% if all_users %} ou utilizador{% endif %}…" class="input sm:max-w-sm">
+  <select name="status" class="select">
     <option value="">Todos os estados</option>
     <option value="ok" {% if status == "ok" %}selected{% endif %}>Assinados</option>
     <option value="failed" {% if status == "failed" %}selected{% endif %}>Falhados</option>
@@ -13,9 +13,9 @@
 </form>
 <div class="card overflow-hidden">
   <div class="overflow-x-auto">
-  <table class="min-w-full divide-y divide-slate-200">
-    <thead class="bg-slate-50"><tr><th class="th">Data</th>{% if all_users %}<th class="th">Utilizador</th>{% endif %}<th class="th">Ficheiro</th><th class="th">Certificado</th><th class="th">SHA-256 assinado</th><th class="th">Estado</th></tr></thead>
-    <tbody class="divide-y divide-slate-100">
+  <table class="table">
+    <thead><tr><th class="th">Data</th>{% if all_users %}<th class="th">Utilizador</th>{% endif %}<th class="th">Ficheiro</th><th class="th">Certificado</th><th class="th">SHA-256 assinado</th><th class="th">Estado</th></tr></thead>
+    <tbody>
     {% for r in page %}
       <tr>
         <td class="td whitespace-nowrap">{{ r.created_at|date:"d/m/Y H:i" }}</td>
@@ -26,7 +26,7 @@
         <td class="td">{% if r.status == "ok" %}<span class="badge-green">Assinado</span>{% else %}<span class="badge-red" title="{{ r.error }}">Falhou</span>{% endif %}</td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">Nada para mostrar.</td></tr>
+      <tr><td colspan="6" class="empty">Nada para mostrar.</td></tr>
     {% endfor %}
     </tbody>
   </table>

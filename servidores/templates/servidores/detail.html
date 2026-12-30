@@ -22,8 +22,8 @@
 {% if tab == "programs" %}
 <form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
   <input type="hidden" name="tab" value="programs">
-  <input type="search" name="q" value="{{ filters.q }}" placeholder="Programa, fabricante ou versão (começa por)…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:flex-1">
-  <select name="scope" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Programa, fabricante ou versão (começa por)…" class="input lg:flex-1">
+  <select name="scope" class="select">
     <option value="">Máquina e utilizador</option>
     <option value="machine" {% if filters.scope == "machine" %}selected{% endif %}>Só máquina</option>
     <option value="user" {% if filters.scope == "user" %}selected{% endif %}>Só utilizador</option>
@@ -33,9 +33,9 @@
   <a href="{% url 'servidores:programs_export' server.pk %}?{{ keep }}" class="btn-secondary">Exportar CSV</a>
 </form>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Programa</th><th class="th">Versão</th><th class="th">Fabricante</th><th class="th">Instalado em</th><th class="th">Âmbito</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Programa</th><th class="th">Versão</th><th class="th">Fabricante</th><th class="th">Instalado em</th><th class="th">Âmbito</th></tr></thead>
+  <tbody>
   {% for p in page %}
     <tr class="{% if p.removed_at %}bg-slate-50 text-slate-400{% endif %}">
       <td class="td font-medium {% if not p.removed_at %}text-slate-900{% endif %}">{{ p.name }}
@@ -48,7 +48,7 @@
       <td class="td">{{ p.get_scope_display }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">{% if server.last_report %}Nenhum programa corresponde aos filtros.{% else %}Este servidor ainda não enviou nenhum relatório.{% endif %}</td></tr>
+    <tr><td colspan="5" class="empty">{% if server.last_report %}Nenhum programa corresponde aos filtros.{% else %}Este servidor ainda não enviou nenhum relatório.{% endif %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -57,9 +57,9 @@
 
 {% elif tab == "changes" %}
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Quando</th><th class="th">Programa</th><th class="th">O que mudou</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Quando</th><th class="th">Programa</th><th class="th">O que mudou</th></tr></thead>
+  <tbody>
   {% for c in page %}
     <tr>
       <td class="td whitespace-nowrap">{{ c.at|date:"d/m/Y H:i" }}</td>
@@ -69,7 +69,7 @@
         {% else %}<span class="badge-amber">Versão alterada</span> {{ c.old_version|default:"—" }} → {{ c.new_version|default:"—" }}{% endif %}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="3" class="px-5 py-12 text-center text-sm text-slate-500">Ainda não há alterações. A 1.ª recolha é a base: só as mudanças seguintes ficam aqui.</td></tr>
+    <tr><td colspan="3" class="empty">Ainda não há alterações. A 1.ª recolha é a base: só as mudanças seguintes ficam aqui.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

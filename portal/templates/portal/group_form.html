@@ -7,7 +7,7 @@
 <form method="post" class="mx-auto flex max-w-5xl flex-col gap-6">
   {% csrf_token %}
   <section class="card flex flex-col gap-5 p-6">
-    {% if form.non_field_errors %}<div class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="alert-error">{{ form.non_field_errors }}</div>{% endif %}
     {% include "_field.html" with field=form.name %}
   </section>
 

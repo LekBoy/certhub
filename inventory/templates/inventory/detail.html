@@ -7,9 +7,9 @@
   <div class="space-y-6 lg:col-span-2">
     <section class="card">
       <div class="card-header"><h2 class="font-semibold text-slate-900">Onde é usado</h2><span class="text-sm text-slate-500">{{ usages|length }} {% if usages|length == 1 %}utilização{% else %}utilizações{% endif %}</span></div>
-      <div class="overflow-x-auto"><table class="min-w-full divide-y divide-slate-200">
-        <thead class="bg-slate-50"><tr><th class="th">Servidor</th><th class="th">IP</th><th class="th">Porta</th><th class="th">Aplicação</th><th class="th"></th></tr></thead>
-        <tbody class="divide-y divide-slate-100">
+      <div class="overflow-x-auto"><table class="table">
+        <thead><tr><th class="th">Servidor</th><th class="th">IP</th><th class="th">Porta</th><th class="th">Aplicação</th><th class="th"></th></tr></thead>
+        <tbody>
         {% for u in usages %}
           <tr>
             <td class="td whitespace-nowrap font-medium text-slate-900">{{ u.hostname|default:"—" }}{% if u.notes %}<div class="text-xs font-normal text-slate-500">{{ u.notes }}</div>{% endif %}</td>

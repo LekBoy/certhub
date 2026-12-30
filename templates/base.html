@@ -38,15 +38,15 @@
   <div class="relative mb-5">
     {% if nav_entries|length > 1 %}
     <button id="sw-btn" type="button" aria-haspopup="true" aria-expanded="false" class="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-left text-white transition hover:bg-white/10">
-      <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
-      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-base font-semibold">{{ nav_world.name }}</span></span>
+      <span class="block h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
+      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-sm font-semibold">{{ nav_world.name }}</span></span>
       <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="m7 9 5 5 5-5"/></svg>
     </button>
     <div id="sw-menu" class="absolute inset-x-0 top-full z-10 mt-2 hidden rounded-2xl bg-white p-2.5 text-slate-800 shadow-2xl ring-1 ring-slate-200">
       <input id="sw-filter" type="search" autocomplete="off" placeholder="Filtrar módulos…" aria-label="Filtrar módulos" class="mb-2 block h-9 w-full rounded-lg border-slate-300 text-sm focus:border-brand-500 focus:ring-brand-500">
       {% for e in nav_entries %}
       <a href="{{ e.url }}" data-name="{{ e.name }}" class="sw-item flex items-center gap-3 rounded-xl p-1.5 text-sm font-semibold text-brand-800 hover:bg-slate-100 {% if e.current %}bg-brand-50{% endif %}">
-        <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=e %}</span>{{ e.name }}
+        <span class="block h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=e %}</span>{{ e.name }}
         {% if e.current %}<svg class="ml-auto h-4 w-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>{% endif %}
       </a>
       {% endfor %}
@@ -55,8 +55,8 @@
     </div>
     {% else %}
     <div class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-2.5 text-white">
-      <span class="block h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
-      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-base font-semibold">{{ nav_world.name }}</span></span>
+      <span class="block h-9 w-12 shrink-0 overflow-hidden rounded-lg bg-brand-800">{% include "_module_image.html" with e=nav_world %}</span>
+      <span class="min-w-0 flex-1 leading-tight"><span class="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Módulo</span><span class="block truncate text-sm font-semibold">{{ nav_world.name }}</span></span>
     </div>
     {% endif %}
   </div>
@@ -78,7 +78,7 @@
     {% if messages %}
       <div class="mb-6 space-y-3">
       {% for m in messages %}
-        <div class="rounded-lg px-4 py-3 text-sm ring-1 ring-inset {% if m.level_tag == 'error' %}bg-red-50 text-red-800 ring-red-200{% elif m.level_tag == 'success' %}bg-emerald-50 text-emerald-800 ring-emerald-200{% else %}bg-brand-50 text-brand-800 ring-brand-200{% endif %}">{{ m }}</div>
+        <div class="{% if m.level_tag == 'error' %}alert-error{% elif m.level_tag == 'success' %}alert-success{% else %}alert-info{% endif %}">{{ m }}</div>
       {% endfor %}
       </div>
     {% endif %}

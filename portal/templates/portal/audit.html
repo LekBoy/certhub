@@ -26,7 +26,7 @@
 </div>
 {% else %}
 <form method="get" class="mb-5 grid gap-3 sm:grid-cols-3 2xl:grid-cols-6">
-  <input type="search" name="q" value="{{ f.q }}" placeholder="Pesquisar…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Pesquisar…" class="input">
   <select name="module" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os módulos</option>{% for k, n in module_choices %}<option value="{{ k }}" {% if f.module == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
   <select name="user" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos os utilizadores</option>{% for u in users %}<option value="{{ u }}" {% if f.user == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select>
   <select name="action" class="block w-full rounded-lg border-slate-300 text-sm"><option value="">Todas as ações</option>{% for a in action_choices %}<option value="{{ a }}" {% if f.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
@@ -34,9 +34,9 @@
   <div class="flex gap-2"><input type="date" name="to" value="{{ f.to }}" title="Até" class="block w-full rounded-lg border-slate-300 text-sm"><button class="btn-secondary" type="submit">Filtrar</button></div>
 </form>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Data</th><th class="th">Módulo</th><th class="th">Utilizador</th><th class="th">Ação</th><th class="th">Alvo</th><th class="th">Detalhe</th><th class="th">IP</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Data</th><th class="th">Módulo</th><th class="th">Utilizador</th><th class="th">Ação</th><th class="th">Alvo</th><th class="th">Detalhe</th><th class="th">IP</th></tr></thead>
+  <tbody>
   {% for e in page %}
     <tr>
       <td class="td whitespace-nowrap">{{ e.created_at|date:"d/m/Y H:i" }}</td>
@@ -48,7 +48,7 @@
       <td class="td font-mono text-xs">{{ e.ip_address|default:"" }}</td>
     </tr>
   {% empty %}
-    <tr><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Sem eventos.</td></tr>
+    <tr><td colspan="7" class="empty">Sem eventos.</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

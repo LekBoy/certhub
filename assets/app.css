@@ -16,5 +16,17 @@
   .badge-slate { @apply badge bg-slate-100 text-slate-600 ring-slate-500/20; }
   .th { @apply px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .td { @apply px-5 py-3.5 text-sm text-slate-700; }
+  .input { @apply block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500; }
+  .select { @apply rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500; }
+  .table { @apply min-w-full divide-y divide-slate-200; }
+  .table thead { @apply bg-slate-50; }
+  .table tbody { @apply divide-y divide-slate-100; }
+  .empty { @apply px-5 py-12 text-center text-sm text-slate-500; }
+  .alert { @apply rounded-lg px-4 py-3 text-sm ring-1 ring-inset; }
+  .alert-error { @apply alert bg-red-50 text-red-800 ring-red-200; }
+  .alert-success { @apply alert bg-emerald-50 text-emerald-800 ring-emerald-200; }
+  .alert-info { @apply alert bg-brand-50 text-brand-800 ring-brand-200; }
+  .stat-label { @apply text-sm text-slate-500; }
+  .stat-value { @apply mt-2 text-3xl font-semibold text-slate-900; }
   .label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
 }

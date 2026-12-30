@@ -10,9 +10,9 @@
   <div class="card p-5"><dt class="text-sm text-slate-500">Com erro</dt><dd class="mt-2 text-3xl font-semibold {% if n_error %}text-red-600{% else %}text-slate-900{% endif %}">{{ n_error }}</dd></div>
 </dl>
 <div class="card mt-8 overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Ficheiro</th><th class="th">Certificado</th><th class="th">Resultado</th><th class="th">Detalhe</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Ficheiro</th><th class="th">Certificado</th><th class="th">Resultado</th><th class="th">Detalhe</th></tr></thead>
+  <tbody>
   {% for r in results %}
     <tr>
       <td class="td">{{ r.filename }}</td>

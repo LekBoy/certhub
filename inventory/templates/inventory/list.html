@@ -16,22 +16,22 @@
 </dl>
 
 <form method="get" class="mb-5 mt-8 flex flex-col gap-3 lg:flex-row lg:flex-wrap">
-  <input type="search" name="q" value="{{ filters.q }}" placeholder="Nome, domínio, IP, servidor, aplicação…" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500 lg:min-w-[14rem] lg:flex-1">
-  <select name="type" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ filters.q }}" placeholder="Nome, domínio, IP, servidor, aplicação…" class="input lg:min-w-[14rem] lg:flex-1">
+  <select name="type" class="select">
     <option value="">Todos os tipos</option>
     {% for value, label in types %}<option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
-  <select name="status" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="status" class="select">
     <option value="">Todos os estados</option>
     <option value="ok" {% if filters.status == "ok" %}selected{% endif %}>Válidos</option>
     <option value="expiring" {% if filters.status == "expiring" %}selected{% endif %}>A expirar</option>
     <option value="expired" {% if filters.status == "expired" %}selected{% endif %}>Expirados</option>
   </select>
-  <select name="server" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="server" class="select">
     <option value="">Todos os servidores</option>
     {% for s in servers %}<option value="{{ s }}" {% if filters.server == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
   </select>
-  <select name="app" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <select name="app" class="select">
     <option value="">Todas as aplicações</option>
     {% for a in apps %}<option value="{{ a }}" {% if filters.app == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
   </select>
@@ -39,9 +39,9 @@
 </form>
 
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Certificado</th><th class="th">Emitido por</th><th class="th">Onde é usado</th><th class="th">Expira</th><th class="th">Estado</th><th class="th"></th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Certificado</th><th class="th">Emitido por</th><th class="th">Onde é usado</th><th class="th">Expira</th><th class="th">Estado</th><th class="th"></th></tr></thead>
+  <tbody>
   {% for c in certs %}
     <tr class="hover:bg-slate-50">
       <td class="td"><a href="{% url 'inventory:detail' c.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ c.name }}</a>
@@ -54,7 +54,7 @@
       <td class="td text-right"><a href="{% url 'inventory:detail' c.pk %}" class="btn-secondary !px-3 !py-1.5">Detalhes</a></td>
     </tr>
   {% empty %}
-    <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">
+    <tr><td colspan="6" class="empty">
       {% if stats.total %}Nenhum certificado corresponde aos filtros.{% else %}O inventário está vazio.{% if perms.inventory.manage_inventory %} <a href="{% url 'inventory:upload' %}" class="font-medium text-brand-600">Carregue os primeiros certificados</a>.{% endif %}{% endif %}</td></tr>
   {% endfor %}
   </tbody>

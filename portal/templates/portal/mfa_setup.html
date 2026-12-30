@@ -15,20 +15,20 @@
     <div class="flex items-center justify-between"><h2 class="text-lg font-semibold text-slate-900">MFA ativo</h2><span class="badge-green">Ativo</span></div>
     <p class="text-sm text-slate-600">A sua conta pede um código da app de autenticação ao iniciar sessão. Códigos de recuperação por usar: <strong>{{ remaining }}</strong>.</p>
   </section>
-  {% if error %}<p class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ error }}</p>{% endif %}
+  {% if error %}<p class="alert-error">{{ error }}</p>{% endif %}
   <section class="card space-y-3 p-6">
     <h2 class="font-semibold text-slate-900">Gerar novos códigos de recuperação</h2>
     <p class="text-sm text-slate-600">Os códigos atuais deixam de funcionar.</p>
     <form method="post" class="flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="regenerate">
-      <input type="password" name="password" required placeholder="A sua palavra-passe" autocomplete="current-password" class="block w-full max-w-xs rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+      <input type="password" name="password" required placeholder="A sua palavra-passe" autocomplete="current-password" class="block w-full max-w-xs select">
       <button class="btn-secondary">Gerar códigos</button></form>
   </section>
   {% if not required %}
   <section class="card space-y-3 p-6">
     <h2 class="font-semibold text-slate-900">Desativar o MFA</h2>
     <form method="post" class="flex flex-wrap gap-2" data-confirm="Desativar a verificação em dois passos? A sua conta fica menos protegida.">{% csrf_token %}<input type="hidden" name="action" value="disable">
-      <input type="password" name="password" required placeholder="Palavra-passe" autocomplete="current-password" class="block w-full max-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
-      <input type="text" name="code" required placeholder="Código de 6 dígitos" inputmode="numeric" autocomplete="one-time-code" class="block w-full max-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+      <input type="password" name="password" required placeholder="Palavra-passe" autocomplete="current-password" class="block w-full max-w-[12rem] select">
+      <input type="text" name="code" required placeholder="Código de 6 dígitos" inputmode="numeric" autocomplete="one-time-code" class="block w-full max-w-[12rem] select">
       <button class="btn-danger">Desativar</button></form>
   </section>
   {% else %}<p class="text-sm text-slate-500">O MFA é obrigatório nesta plataforma e não pode ser desativado.</p>{% endif %}
@@ -45,7 +45,7 @@
       <img src="{{ qr }}" alt="Código QR para a app de autenticação" class="h-52 w-52 rounded-lg ring-1 ring-slate-200">
       <p class="text-xs text-slate-500">Chave manual: <code class="rounded bg-slate-100 px-2 py-1 font-mono text-sm text-slate-800">{{ secret_text }}</code></p>
     </div>
-    {% if error %}<p class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ error }}</p>{% endif %}
+    {% if error %}<p class="alert-error">{{ error }}</p>{% endif %}
     <form method="post" class="flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="action" value="enable">
       <input type="text" name="code" required autofocus placeholder="Código de 6 dígitos" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="block w-full max-w-[15rem] rounded-lg border-slate-300 text-center text-lg tracking-wider shadow-sm focus:border-brand-500 focus:ring-brand-500">
       <button class="btn-primary">Ativar</button></form>

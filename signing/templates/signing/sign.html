@@ -6,7 +6,7 @@
   <div class="card p-6 sm:p-8">
     <p class="text-sm text-slate-600">Envie o ficheiro e receba-o assinado (SHA-256, com timestamp). A private key permanece no servidor de assinatura.</p>
 
-    <div id="error" class="{% if not error %}hidden {% endif %}mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800 ring-1 ring-inset ring-red-200">{{ error }}</div>
+    <div id="error" class="{% if not error %}hidden {% endif %}mt-5 alert-error">{{ error }}</div>
     <div id="ok" class="mt-5 hidden rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-200"></div>
 
     <form id="form" method="post" enctype="multipart/form-data" class="mt-6 space-y-6">
@@ -22,7 +22,7 @@
       </div>
       <div>
         <label class="label" for="certificate">Certificado</label>
-        <select id="certificate" name="certificate" required class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+        <select id="certificate" name="certificate" required class="input">
           {% for c in certificates %}<option value="{{ c.pk }}">#{{ c.pk }} · {{ c.name }} (expira {{ c.not_after|date:"d/m/Y" }})</option>
           {% empty %}<option value="" disabled selected>Sem certificados válidos</option>{% endfor %}
         </select>

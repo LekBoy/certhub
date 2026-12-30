@@ -18,9 +18,9 @@
 </div>
 <h2 class="mb-3 mt-8 text-base font-semibold text-slate-900">Utilizadores ativos sem MFA</h2>
 <div class="card overflow-hidden"><div class="overflow-x-auto">
-<table class="min-w-full divide-y divide-slate-200">
-  <thead class="bg-slate-50"><tr><th class="th">Utilizador</th><th class="th">Último acesso</th><th class="th"></th></tr></thead>
-  <tbody class="divide-y divide-slate-100">
+<table class="table">
+  <thead><tr><th class="th">Utilizador</th><th class="th">Último acesso</th><th class="th"></th></tr></thead>
+  <tbody>
   {% for u in page %}
     <tr><td class="td"><div class="font-medium text-slate-900">{{ u.get_full_name|default:u.username }}</div><div class="text-xs text-slate-500">{{ u.username }}</div></td>
       <td class="td whitespace-nowrap">{{ u.last_login|date:"d/m/Y H:i"|default:"nunca" }}</td>

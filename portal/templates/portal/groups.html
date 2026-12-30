@@ -4,18 +4,18 @@
 {% block actions %}<a href="{% url 'portal:group_create' %}" class="btn-primary">Novo grupo</a>{% endblock %}
 {% block content %}
 <form method="get" class="mb-5 flex gap-3">
-  <input type="search" name="q" value="{{ q }}" placeholder="Pesquisar por grupo ou por membro…" class="block w-full max-w-sm rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+  <input type="search" name="q" value="{{ q }}" placeholder="Pesquisar por grupo ou por membro…" class="block w-full max-w-sm select">
   <button class="btn-secondary" type="submit">Pesquisar</button>
   {% if q %}<a href="{% url 'portal:groups' %}" class="btn-secondary">Limpar</a>{% endif %}
 </form>
 
 <div class="card overflow-hidden">
   <div class="overflow-x-auto">
-  <table class="min-w-full divide-y divide-slate-200">
-    <thead class="bg-slate-50"><tr>
+  <table class="table">
+    <thead><tr>
       <th class="th">Grupo</th><th class="th">Acesso a módulos</th><th class="th">Permissões</th><th class="th">Membros</th><th class="th"></th>
     </tr></thead>
-    <tbody class="divide-y divide-slate-100">
+    <tbody>
     {% for r in rows %}
       <tr class="hover:bg-slate-50">
         <td class="td"><a href="{% url 'portal:group_edit' r.group.pk %}" class="font-semibold text-slate-900 hover:text-brand-600">{{ r.group.name }}</a></td>
@@ -34,7 +34,7 @@
         <td class="td whitespace-nowrap text-right"><a href="{% url 'portal:group_edit' r.group.pk %}" class="btn-secondary !px-3 !py-1.5">Editar</a></td>
       </tr>
     {% empty %}
-      <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">{% if q %}Nenhum grupo corresponde à pesquisa.{% else %}Ainda não há grupos.{% endif %}</td></tr>
+      <tr><td colspan="5" class="empty">{% if q %}Nenhum grupo corresponde à pesquisa.{% else %}Ainda não há grupos.{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

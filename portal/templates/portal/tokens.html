@@ -18,9 +18,9 @@
   <section class="card lg:col-span-2">
     <div class="card-header"><h2 class="font-semibold text-slate-900">Tokens desta conta</h2></div>
     <div class="overflow-x-auto">
-    <table class="min-w-full divide-y divide-slate-200">
-      <thead class="bg-slate-50"><tr><th class="th">Descrição</th><th class="th">Prefixo</th><th class="th">Expira</th><th class="th">Último uso</th><th class="th"></th></tr></thead>
-      <tbody class="divide-y divide-slate-100">
+    <table class="table">
+      <thead><tr><th class="th">Descrição</th><th class="th">Prefixo</th><th class="th">Expira</th><th class="th">Último uso</th><th class="th"></th></tr></thead>
+      <tbody>
       {% for t in tokens %}
         <tr>
           <td class="td font-medium text-slate-900">{{ t.name }}{% if not t.valid %} <span class="badge-slate ml-1">{% if t.is_active %}Expirado{% else %}Revogado{% endif %}</span>{% endif %}</td>
@@ -43,9 +43,9 @@
       <h2 class="font-semibold text-slate-900">Novo token</h2>
       <form method="post" class="mt-4 space-y-4">{% csrf_token %}
         <div><label class="label" for="name">Descrição</label>
-          <input id="name" name="name" required maxlength="255" placeholder="Ex.: Pipeline da aplicação X" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500"></div>
+          <input id="name" name="name" required maxlength="255" placeholder="Ex.: Pipeline da aplicação X" class="input"></div>
         <div><label class="label" for="expires">Expira em <span class="font-normal text-slate-400">(opcional)</span></label>
-          <input id="expires" name="expires" type="date" min="{{ min_date|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}" class="block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+          <input id="expires" name="expires" type="date" min="{{ min_date|date:'Y-m-d' }}" max="{{ max_date|date:'Y-m-d' }}" class="input">
           <p class="mt-1 text-xs text-slate-500">Se ficar vazio: {{ valid_days }} dias.</p></div>
         <button class="btn-primary w-full">Gerar token</button>
       </form>

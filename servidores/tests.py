@@ -585,3 +585,105 @@ class VulnerabilityTests(TestCase):
     def test_list_page(self):
         self.client.force_login(make_user("v", "access_servidores", "view_vulnerabilities"))
         self.assertContains(self.client.get("/servidores/vulnerabilidades/"), "OpenSSL &lt; 3.0.13")
+
+
+# ---------------------------------------------------------------- Vulnerabilidades: destinatários e e-mail
+from unittest import mock as _mock
+
+from django.core.exceptions import ValidationError as _VE
+
+from portal import notify as _notify
+
+from . import vulnmail as _vm
+from .models import VulnEmailLog, VulnRecipient, VulnSettings
+
+
+class DomainRuleTests(TestCase):
+    def test_exact_domain_only(self):
+        for ok in ("ana@bca.cv", "ANA@BCA.CV"):
+            self.assertTrue(_vm.domain_allowed(ok, ["bca.cv"]), ok)
+        for bad in ("ana@outlook.com", "ana@bca.cv.outlook.com", "ana@bca.cv@outlook.com", "ana@sub.bca.cv",
+                    "ana@bca.cv, bob@outlook.com", "ana@bca.cv;bob@outlook.com", "Ana <ana@bca.cv>", "", "ana"):
+            self.assertFalse(_vm.domain_allowed(bad, ["bca.cv"]), bad)
+
+    def test_no_domains_means_nothing_allowed(self):
+        self.assertFalse(_vm.domain_allowed("ana@bca.cv", []))
+
+    def test_clean_email_single_address(self):
+        with self.assertRaises(_VE):
+            _vm.clean_email("a@bca.cv b@bca.cv")
+
+
+class VulnEmailTests(TestCase):
+    def setUp(self):
+        now = _tz.now()
+        srv = Server.objects.create(name="srv-secreto", os="Windows Server 2022", last_report=now)
+        InstalledProgram.objects.create(server=srv, name="OpenSSL", version="3.0.1", last_seen=now)
+        self.vuln = Vulnerability.objects.create(title="OpenSSL antigo", names="openssl", fixed_version="3.0.13")
+        self.admin = make_user("adm", "access_servidores", "view_vulnerabilities", "manage_vulnerabilities")
+        self.client.force_login(self.admin)
+        VulnRecipient.objects.create(email="ana@bca.cv")
+
+    def test_recipient_form_enforces_domain(self):
+        r = self.client.post("/servidores/vulnerabilidades/destinatarios/", {"email": "x@outlook.com", "name": ""})
+        self.assertContains(r, "Só são aceites endereços da empresa")
+        self.assertFalse(VulnRecipient.objects.filter(email="x@outlook.com").exists())
+        self.client.post("/servidores/vulnerabilidades/destinatarios/", {"email": "Bob@BCA.cv", "name": "Bob"})
+        self.assertTrue(VulnRecipient.objects.filter(email="bob@bca.cv").exists())
+        r = self.client.post("/servidores/vulnerabilidades/destinatarios/", {"email": "bob@bca.cv", "name": ""})
+        self.assertContains(r, "já está na lista")
+
+    def test_send_goes_only_to_allowed_and_has_no_machine_names(self):
+        VulnRecipient.objects.create(email="fora@outlook.com")  # entrou à mão na base de dados
+        with _mock.patch.object(_notify, "deliver") as deliver:
+            r = self.client.post(f"/servidores/vulnerabilidades/{self.vuln.pk}/enviar/")
+        self.assertRedirects(r, f"/servidores/vulnerabilidades/{self.vuln.pk}/")
+        cfg, subject, text, html, recipients = deliver.call_args.args
+        self.assertEqual(recipients, ["ana@bca.cv"])
+        self.assertNotIn("srv-secreto", text + html)
+        self.assertIn("Servidores afetados: 1", text)
+        self.assertTrue(VulnEmailLog.objects.get().ok)
+        self.assertTrue(AuditEvent.objects.filter(action="vulnerability_email_sent", module="servidores").exists())
+
+    def test_no_domains_no_send(self):
+        s = VulnSettings.load()
+        s.allowed_domains = ""
+        s.save()
+        with _mock.patch.object(_notify, "deliver") as deliver:
+            self.client.post(f"/servidores/vulnerabilidades/{self.vuln.pk}/enviar/")
+        deliver.assert_not_called()
+        self.assertFalse(VulnEmailLog.objects.get().ok)
+
+    def test_inactive_recipient_is_skipped(self):
+        VulnRecipient.objects.update(is_active=False)
+        with _mock.patch.object(_notify, "deliver") as deliver:
+            self.client.post(f"/servidores/vulnerabilidades/{self.vuln.pk}/enviar/")
+        deliver.assert_not_called()
+
+    def test_transport_error_is_reported_and_logged(self):
+        with _mock.patch.object(_notify, "deliver", side_effect=_notify.SendError("Servidor SMTP não configurado.")):
+            r = self.client.post(f"/servidores/vulnerabilidades/{self.vuln.pk}/enviar/", follow=True)
+        self.assertContains(r, "Não foi enviado: Servidor SMTP não configurado.")
+        self.assertFalse(VulnEmailLog.objects.get().ok)
+
+    def test_link_uses_base_url_and_html_is_escaped(self):
+        from portal.models import NotificationSettings
+        cfg = NotificationSettings.load()
+        cfg.base_url = "https://infrahub.bca.cv/"
+        cfg.save()
+        self.vuln.title = "<script>x</script>"
+        subject, text, html = _vm.build_message(self.vuln, {"servers": 1, "pcs": 0, "unknown": 0, "other": 0}, cfg.base_url)
+        self.assertIn(f"https://infrahub.bca.cv/servidores/vulnerabilidades/{self.vuln.pk}/", text)
+        self.assertNotIn("<script>", html)
+
+    def test_only_managers_can_send_or_edit_recipients(self):
+        self.client.force_login(make_user("v", "access_servidores", "view_vulnerabilities"))
+        self.assertEqual(self.client.get("/servidores/vulnerabilidades/destinatarios/").status_code, 403)
+        self.assertEqual(self.client.post(f"/servidores/vulnerabilidades/{self.vuln.pk}/enviar/").status_code, 403)
+
+    def test_domains_form_validation(self):
+        r = self.client.post("/servidores/vulnerabilidades/destinatarios/dominios/", {"allowed_domains": "bca.cv\nnao é domínio"}, follow=True)
+        self.assertContains(r, "não é um domínio válido")
+        self.assertEqual(VulnSettings.load().domains, ["bca.cv"])
+        self.client.post("/servidores/vulnerabilidades/destinatarios/dominios/", {"allowed_domains": "@BCA.cv, outro.cv"})
+        self.assertEqual(VulnSettings.load().domains, ["bca.cv", "outro.cv"])

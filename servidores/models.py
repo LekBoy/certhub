@@ -240,3 +240,53 @@ class Vulnerability(models.Model):
         if self.min_version:
             return f"{self.min_version} e superiores"
         return "todas as versões"
+
+
+class VulnSettings(models.Model):
+    """Definições do envio de avisos de vulnerabilidades (uma só linha)."""
+
+    allowed_domains = models.TextField(
+        "domínios permitidos", default="bca.cv",
+        help_text="Só se envia para endereços destes domínios (um por linha). Vazio = não se envia nada.")
+
+    @classmethod
+    def load(cls) -> "VulnSettings":
+        return cls.objects.get_or_create(pk=1)[0]
+
+    @property
+    def domains(self) -> list[str]:
+        raw = self.allowed_domains.replace(",", "\n").splitlines()
+        return [d.strip().lower().lstrip("@") for d in raw if d.strip()]
+
+
+class VulnRecipient(models.Model):
+    name = models.CharField("nome", max_length=100, blank=True)
+    email = models.EmailField("e-mail", unique=True)  # sempre em minúsculas
+    is_active = models.BooleanField("ativo", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["email"]
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+
+class VulnEmailLog(models.Model):
+    """Cada envio (ou tentativa) do resumo de uma vulnerabilidade."""
+
+    vulnerability = models.ForeignKey(Vulnerability, null=True, on_delete=models.SET_NULL, related_name="emails")
+    title = models.CharField(max_length=200)
+    at = models.DateTimeField(auto_now_add=True)
+    sent_by = models.CharField(max_length=150, blank=True)
+    recipients = models.TextField(blank=True)
+    ok = models.BooleanField(default=False)
+    error = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]

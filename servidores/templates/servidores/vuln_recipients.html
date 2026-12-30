@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Destinatários{% endblock %}
+{% block heading %}Destinatários dos avisos{% endblock %}
+{% block actions %}<a href="{% url 'servidores:vulns' %}" class="btn-secondary">Voltar</a>{% endblock %}
+{% block content %}
+<div class="grid gap-5 lg:grid-cols-2">
+<section class="card p-5">
+  <h2 class="text-sm font-semibold text-slate-900">Domínios permitidos</h2>
+  <p class="mt-1 text-xs text-slate-500">Só se envia para endereços destes domínios (domínio exato). Vazio = não se envia nada.</p>
+  <form method="post" action="{% url 'servidores:vuln_domains' %}" class="mt-3 flex flex-col gap-3">{% csrf_token %}
+    {{ domains_form.allowed_domains }}<div class="text-right"><button class="btn-secondary" type="submit">Guardar domínios</button></div></form>
+</section>
+<section class="card p-5">
+  <h2 class="text-sm font-semibold text-slate-900">Acrescentar destinatário</h2>
+  <form method="post" autocomplete="off" class="mt-3 flex flex-col gap-4">{% csrf_token %}
+    {% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
+    <div class="text-right"><button class="btn-primary" type="submit">Adicionar</button></div></form>
+</section>
+</div>
+{% if blocked %}<p class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Estes destinatários ativos não recebem avisos porque o domínio já não é permitido: {{ blocked|join:", " }}.</p>{% endif %}
+<div class="card mt-5 overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">E-mail</th><th class="th">Nome</th><th class="th">Estado</th><th class="th"></th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for r in recipients %}
+    <tr><td class="td">{{ r.email }}</td><td class="td">{{ r.name|default:"—" }}</td>
+      <td class="td">{% if r.is_active %}<span class="badge-green">Ativo</span>{% else %}<span class="badge-slate">Desativado</span>{% endif %}</td>
+      <td class="td text-right"><form method="post" action="{% url 'servidores:vuln_recipient_toggle' r.pk %}" class="inline">{% csrf_token %}<button class="text-xs text-brand-600 hover:underline" type="submit">{% if r.is_active %}Desativar{% else %}Ativar{% endif %}</button></form>
+        <form method="post" action="{% url 'servidores:vuln_recipient_delete' r.pk %}" class="ml-3 inline" onsubmit="return confirm('Remover este destinatário?');">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Remover</button></form></td></tr>
+  {% empty %}<tr><td colspan="4" class="px-5 py-10 text-center text-sm text-slate-500">Ainda não há destinatários.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+<section class="card mt-5 p-5 text-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3"><p class="text-xs text-slate-500">{{ n_ok }} destinatário(s) ativo(s) recebem os avisos. O envio usa a configuração de e-mail das notificações de certificados.</p>
+    <form method="post" action="{% url 'servidores:vuln_test_email' %}">{% csrf_token %}<button class="btn-secondary" type="submit">Enviar e-mail de teste</button></form></div>
+  {% if logs %}<ul class="mt-3 space-y-1 text-xs text-slate-600">{% for e in logs %}<li>{{ e.at|date:"d/m/Y H:i" }} · {{ e.title }} · {% if e.ok %}enviado a {{ e.recipients }}{% else %}<span class="text-red-600">falhou: {{ e.error }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endblock %}

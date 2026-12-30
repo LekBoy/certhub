@@ -48,6 +48,11 @@
 {% include "_pagination.html" with label="instalações" %}
 </div>
 {% if perms.servidores.manage_vulnerabilities %}
+<section class="card mt-6 p-5 text-sm">
+  <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Avisar por e-mail</h2><p class="text-xs text-slate-500">Envia o resumo (sem nomes de computadores) e a ligação a esta página aos <a href="{% url 'servidores:vuln_recipients' %}" class="text-brand-600 hover:underline">destinatários ativos</a>.</p></div>
+  <form method="post" action="{% url 'servidores:vuln_send' vuln.pk %}" onsubmit="return confirm('Enviar o resumo por e-mail aos destinatários ativos?');">{% csrf_token %}<button class="btn-primary" type="submit">Enviar resumo</button></form></div>
+  {% if emails %}<ul class="mt-3 space-y-1 text-xs text-slate-600">{% for e in emails %}<li>{{ e.at|date:"d/m/Y H:i" }} · {{ e.sent_by|default:"—" }} · {% if e.ok %}enviado a {{ e.recipients }}{% else %}<span class="text-red-600">falhou: {{ e.error }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</section>
 <form method="post" action="{% url 'servidores:vuln_delete' vuln.pk %}" class="mt-6 text-right" onsubmit="return confirm('Apagar esta vulnerabilidade?');">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Apagar vulnerabilidade</button></form>
 {% endif %}
 {% endblock %}

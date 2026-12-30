@@ -1,10 +1,12 @@
+import re
+
 from django import forms
 
 from portal.forms import TailwindMixin
 
 from .importer import NAME_RE
-from . import versions
-from .models import Server, Vulnerability
+from . import versions, vulnmail
+from .models import Server, VulnRecipient, VulnSettings, Vulnerability
 
 
 class ServerForm(TailwindMixin, forms.ModelForm):
@@ -65,3 +67,35 @@ class VulnerabilityForm(TailwindMixin, forms.ModelForm):
         if lo and hi and versions.compare(versions.parse(lo), versions.parse(hi)) >= 0:
             self.add_error("fixed_version", "A versão corrigida tem de ser superior à versão inicial.")
         return data
+
+
+class RecipientForm(TailwindMixin, forms.ModelForm):
+    class Meta:
+        model = VulnRecipient
+        fields = ["name", "email"]
+        labels = {"name": "Nome (opcional)", "email": "E-mail"}
+
+    def clean_email(self):
+        email = vulnmail.clean_email(self.cleaned_data["email"])
+        domains = VulnSettings.load().domains
+        if not vulnmail.domain_allowed(email, domains):
+            allowed = ", ".join("@" + d for d in domains) or "nenhum definido"
+            raise forms.ValidationError(f"Só são aceites endereços da empresa. Domínios permitidos: {allowed}.")
+        if VulnRecipient.objects.filter(email=email).exists():
+            raise forms.ValidationError("Este e-mail já está na lista.")
+        return email
+
+
+class DomainsForm(TailwindMixin, forms.ModelForm):
+    class Meta:
+        model = VulnSettings
+        fields = ["allowed_domains"]
+        widgets = {"allowed_domains": forms.Textarea(attrs={"rows": 2})}
+
+    def clean_allowed_domains(self):
+        raw = self.cleaned_data["allowed_domains"].replace(",", "\n").splitlines()
+        domains = [d.strip().lower().lstrip("@") for d in raw if d.strip()]
+        for d in domains:
+            if not re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", d):
+                raise forms.ValidationError(f"«{d}» não é um domínio válido (ex.: bca.cv).")
+        return "\n".join(domains)

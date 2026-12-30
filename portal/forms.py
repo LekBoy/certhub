@@ -26,9 +26,7 @@ class TailwindMixin:
     def style_widgets(self):
         for field in self.fields.values():
             w = field.widget
-            if isinstance(w, (forms.CheckboxSelectMultiple,)):
-                w.attrs["class"] = CHECK
-            elif isinstance(w, forms.CheckboxInput):
+            if isinstance(w, (forms.CheckboxSelectMultiple, forms.CheckboxInput)):
                 w.attrs["class"] = CHECK
             elif isinstance(w, forms.FileInput):
                 w.attrs["class"] = ("block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 "
@@ -50,10 +48,10 @@ def actor_perms(actor) -> set[str]:
 
 
 def permission_labels() -> list[tuple[str, str]]:
-    items = [(c, l) for _, rows in PLATFORM_PERMISSION_GROUPS for c, l, _ in rows]
+    items = [(code, label) for _, rows in PLATFORM_PERMISSION_GROUPS for code, label, _ in rows]
     for m in modules.all_modules():
         items.append((m.access_perm, f"Acesso ao módulo {m.name}"))
-        items += [(c, l) for _, rows in m.permission_groups for c, l, _ in rows]
+        items += [(code, label) for _, rows in m.permission_groups for code, label, _ in rows]
     return items
 
 
@@ -193,41 +191,58 @@ class CertificateForm(TailwindMixin, forms.ModelForm):
     def clean(self):
         data = super().clean()
         upload, pfx = data.get("certificate_file"), data.get("pfx_file")
+        self._check_one_file_sent(upload, pfx)
+        parsed, field = self._read_certificate(data, upload, pfx)
+        if parsed:
+            self._check_not_registered(parsed, field)
+        if data.get("store_pfx"):
+            self._check_can_store_pfx(pfx, parsed)
+        self._check_method_fields(data)
+        return data
+
+    def _check_one_file_sent(self, upload, pfx):
         if upload and pfx:
             self.add_error("pfx_file", "Envie só um: o .cer público ou o .pfx.")
         elif not self.instance.pk and not upload and not pfx:
             self.add_error("certificate_file", "Envie o certificado público (.cer) ou o .pfx.")
-        parsed, field = None, None
+
+    def _read_certificate(self, data, upload, pfx):
+        """Lê o ficheiro enviado. Devolve (dados do certificado, campo onde mostrar erros) ou (None, None)."""
         try:
             if upload:
-                parsed, field = parse_public_certificate(upload.read()), "certificate_file"
-            elif pfx:
+                return parse_public_certificate(upload.read()), "certificate_file"
+            if pfx:
                 self._pfx_bytes = pfx.read()
-                parsed, field = parse_pkcs12(self._pfx_bytes, data.get("pfx_password")), "pfx_file"
+                return parse_pkcs12(self._pfx_bytes, data.get("pfx_password")), "pfx_file"
         except CertificateError as exc:
+            field = "pfx_file" if pfx else "certificate_file"
             self.add_error("pfx_password" if pfx and "palavra-passe" in str(exc) else field, str(exc))
-        if parsed:
-            taken = SigningCertificate.objects.filter(thumbprint=parsed["thumbprint"]).exclude(pk=self.instance.pk)
-            if taken.exists():
-                self.add_error(field, "Este certificado já está registado.")
-            else:
-                self.parsed = parsed
-        if data.get("store_pfx"):
-            if not pfx:
-                self.add_error("store_pfx", "Para guardar, envie o .pfx (e a palavra-passe) neste formulário.")
-            elif parsed and not parsed["had_private_key"]:
-                self.add_error("store_pfx", "Este ficheiro não contém a chave privada: não há nada para descarregar.")
-            elif not filecrypt.is_configured():
-                self.add_error("store_pfx", f"O servidor não tem a chave de cifra ({filecrypt.ENV_VAR}). Peça ao administrador do sistema.")
+        return None, None
+
+    def _check_not_registered(self, parsed, field):
+        taken = SigningCertificate.objects.filter(thumbprint=parsed["thumbprint"]).exclude(pk=self.instance.pk)
+        if taken.exists():
+            self.add_error(field, "Este certificado já está registado.")
+        else:
+            self.parsed = parsed
+
+    def _check_can_store_pfx(self, pfx, parsed):
+        if not pfx:
+            self.add_error("store_pfx", "Para guardar, envie o .pfx (e a palavra-passe) neste formulário.")
+        elif parsed and not parsed["had_private_key"]:
+            self.add_error("store_pfx", "Este ficheiro não contém a chave privada: não há nada para descarregar.")
+        elif not filecrypt.is_configured():
+            self.add_error("store_pfx", f"O servidor não tem a chave de cifra ({filecrypt.ENV_VAR}). Peça ao administrador do sistema.")
+
+    def _check_method_fields(self, data):
         method = data.get("method")
-        M = SigningCertificate.Method
-        if method == M.KEYLOCKER_ALIAS:
-            for f in ("csp_name", "keypair_alias", "cert_file_path"):
-                if not data.get(f):
-                    self.add_error(f, "Obrigatório neste método.")
-        if method == M.CUSTOM and "{file}" not in (data.get("custom_command") or ""):
+        Method = SigningCertificate.Method
+        if method == Method.KEYLOCKER_ALIAS:
+            for name in ("csp_name", "keypair_alias", "cert_file_path"):
+                if not data.get(name):
+                    self.add_error(name, "Obrigatório neste método.")
+        if method == Method.CUSTOM and "{file}" not in (data.get("custom_command") or ""):
             self.add_error("custom_command", "O comando tem de conter {file}.")
-        return data
 
     def save(self, commit=True):
         cert = super().save(commit=False)

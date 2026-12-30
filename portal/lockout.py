@@ -42,10 +42,10 @@ def register_failure(username: str, ip) -> None:
         return
     UserProfile.objects.filter(pk=profile.pk).update(failed_logins=F("failed_logins") + 1)
     profile.refresh_from_db()
-    if profile.failed_logins >= MAX_FAILURES:
-        if UserProfile.objects.filter(pk=profile.pk, locked_at__isnull=True).update(locked_at=timezone.now()):
-            record_event(user, "account_locked", user.username, f"{MAX_FAILURES} tentativas falhadas seguidas", ip,
-                         module="admin")
+    if profile.failed_logins < MAX_FAILURES:
+        return
+    if UserProfile.objects.filter(pk=profile.pk, locked_at__isnull=True).update(locked_at=timezone.now()):
+        record_event(user, "account_locked", user.username, f"{MAX_FAILURES} tentativas falhadas seguidas", ip, module="admin")
 
 
 def reset_failures(user) -> None:

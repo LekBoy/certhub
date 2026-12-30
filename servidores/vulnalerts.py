@@ -20,46 +20,56 @@ MIN_HOURS_BETWEEN = 20
 
 
 def run(dry_run: bool = False, now=None) -> list[str]:
+    """Devolve uma linha por cada coisa que fez (ou faria, com `dry_run`)."""
     now = now or timezone.now()
-    out = []
     recipients, _ = vulnmail.usable_recipients()
+    lines = []
     for vuln in Vulnerability.objects.all():
-        current = {p.server_id for p, _ in versions.matches(vuln)}
-        notified = set(vuln.notified_servers)
-        if not current:
-            if vuln.resolved_at is None:
-                out.append(f"{vuln.title}: resolvida (sem computadores afetados).")
-                if not dry_run:
-                    if notified and vuln.auto_notify and recipients:
-                        vulnmail.send_resolved(vuln)
-                    vuln.resolved_at = now
-                    vuln.notified_servers = []
-                    vuln.save(update_fields=["resolved_at", "notified_servers"])
-            continue
-        if vuln.resolved_at is not None:
-            out.append(f"{vuln.title}: reaberta (voltou a haver computadores afetados).")
-            if not dry_run:
-                vuln.resolved_at = None
-                vuln.notified_servers = []
-                vuln.save(update_fields=["resolved_at", "notified_servers"])
-            notified = set()
-        pruned = notified & current
-        if pruned != notified and not dry_run:
-            vuln.notified_servers = sorted(pruned)
-            vuln.save(update_fields=["notified_servers"])
-        new = current - pruned
-        if not new or not vuln.auto_notify:
-            continue
-        if not recipients:
-            out.append(f"{vuln.title}: {len(new)} computador(es) por avisar, mas não há destinatários permitidos.")
-            continue
-        recent = VulnEmailLog.objects.filter(vulnerability=vuln, ok=True, at__gte=now - timedelta(hours=MIN_HOURS_BETWEEN)).exists()
-        if recent:
-            out.append(f"{vuln.title}: já foi enviado um resumo nas últimas {MIN_HOURS_BETWEEN} horas; fica para a próxima.")
-            continue
-        if dry_run:
-            out.append(f"{vuln.title}: enviaria o resumo ({len(new)} computador(es) novo(s)).")
-            continue
-        ok, err, _ = vulnmail.send_vulnerability(vuln, "automático")
-        out.append(f"{vuln.title}: resumo enviado." if ok else f"{vuln.title}: FALHOU ({err}).")
-    return out
+        affected = {p.server_id for p, _ in versions.matches(vuln)}
+        if affected:
+            lines += _handle_affected(vuln, affected, recipients, now, dry_run)
+        else:
+            lines += _handle_clean(vuln, recipients, now, dry_run)
+    return lines
+
+
+def _save(vuln, dry_run, **fields):
+    for name, value in fields.items():
+        setattr(vuln, name, value)
+    if not dry_run:
+        vuln.save(update_fields=list(fields))
+
+
+def _handle_clean(vuln, recipients, now, dry_run) -> list[str]:
+    """Sem computadores afetados: marca como resolvida (uma só vez) e avisa se antes tinha havido aviso."""
+    if vuln.resolved_at is not None:
+        return []
+    if not dry_run and vuln.notified_servers and vuln.auto_notify and recipients:
+        vulnmail.send_resolved(vuln)
+    _save(vuln, dry_run, resolved_at=now, notified_servers=[])
+    return [f"{vuln.title}: resolvida (sem computadores afetados)."]
+
+
+def _handle_affected(vuln, affected, recipients, now, dry_run) -> list[str]:
+    lines = []
+    notified = set(vuln.notified_servers)
+    if vuln.resolved_at is not None:
+        lines.append(f"{vuln.title}: reaberta (voltou a haver computadores afetados).")
+        _save(vuln, dry_run, resolved_at=None, notified_servers=[])
+        notified = set()
+    still_affected = notified & affected
+    if still_affected != notified:
+        _save(vuln, dry_run, notified_servers=sorted(still_affected))
+
+    new = affected - still_affected
+    if not new or not vuln.auto_notify:
+        return lines
+    if not recipients:
+        return lines + [f"{vuln.title}: {len(new)} computador(es) por avisar, mas não há destinatários permitidos."]
+    since = now - timedelta(hours=MIN_HOURS_BETWEEN)
+    if VulnEmailLog.objects.filter(vulnerability=vuln, ok=True, at__gte=since).exists():
+        return lines + [f"{vuln.title}: já foi enviado um resumo nas últimas {MIN_HOURS_BETWEEN} horas; fica para a próxima."]
+    if dry_run:
+        return lines + [f"{vuln.title}: enviaria o resumo ({len(new)} computador(es) novo(s))."]
+    ok, error, _ = vulnmail.send_vulnerability(vuln, "automático")
+    return lines + [f"{vuln.title}: resumo enviado." if ok else f"{vuln.title}: FALHOU ({error})."]

@@ -42,15 +42,16 @@ def groups(request):
 def _permission_groups():
     """Grupos de opções para a lista de permissões: Plataforma e, por módulo, o acesso + as permissões."""
     out = [{"label": "Plataforma", "options": [
-        {"value": c, "label": l, "desc": d, "module": "", "access": False}
-        for _, rows in PLATFORM_PERMISSION_GROUPS for c, l, d in rows]}]
+        {"value": code, "label": label, "desc": desc, "module": "", "access": False}
+        for _, rows in PLATFORM_PERMISSION_GROUPS for code, label, desc in rows]}]
     for m in modules.all_modules():
         out.append({"label": f"{m.name} · Acesso", "options": [
             {"value": m.access_perm, "label": f"Acesso ao módulo {m.name}", "desc": m.description,
              "module": m.key, "access": True}]})
         for title, rows in m.permission_groups:
             out.append({"label": f"{m.name} · {title}", "options": [
-                {"value": c, "label": l, "desc": d, "module": m.key, "access": False} for c, l, d in rows]})
+                {"value": code, "label": label, "desc": desc, "module": m.key, "access": False}
+                for code, label, desc in rows]})
     return out
 
 

@@ -109,7 +109,7 @@ def _read_usage_rows(post):
 @perm_required(MANAGE)
 def inventory_upload(request):
     form = UploadForm(request.POST if request.method == "POST" else None)
-    rows = [{k: "" for k in USAGE_KEYS}]
+    rows = [dict.fromkeys(USAGE_KEYS, "")]
     if request.method == "POST":
         rows, usages, rows_ok = _read_usage_rows(request.POST), [], True
         for row in rows:
@@ -128,7 +128,7 @@ def inventory_upload(request):
             else:
                 results = _process(request, files, form.cleaned_data, usages)
                 return render(request, "inventory/upload_result.html", {"results": results, **_summary(results)})
-        rows = rows or [{k: "" for k in USAGE_KEYS}]
+        rows = rows or [dict.fromkeys(USAGE_KEYS, "")]
     return render(request, "inventory/upload.html", {
         "form": form, "rows": rows, "environments": CertificateUsage.Environment.choices,
     })

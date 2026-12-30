@@ -40,6 +40,7 @@ O ficheiro `static/css/app.css` vai para o Git, porque a VM não tem Node.
 | `docs/` | Guias de instalação e de operação |
 
 Cada app segue o mesmo padrão: `models.py` (dados), `forms.py` (formulários), `views.py` (páginas), `urls.py` (endereços), `templates/`.
+Nas apps maiores, `views` é uma pasta com um ficheiro por assunto (`portal/manage/`, `servidores/views/`); o `__init__.py` reúne as páginas para os endereços, e as constantes partilhadas estão em `_common.py`.
 
 ## Componentes de estilo
 

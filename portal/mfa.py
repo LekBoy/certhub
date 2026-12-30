@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import contextlib
 import os
 import re
 import secrets
@@ -32,10 +33,8 @@ def _fernet() -> MultiFernet:
     keys = []
     for raw in os.environ.get(filecrypt.ENV_VAR, "").split(","):
         if raw.strip():
-            try:
+            with contextlib.suppress(ValueError):
                 keys.append(Fernet(raw.strip().encode()))
-            except ValueError:
-                pass
     derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=b"infrahub-mfa").derive(
         settings.SECRET_KEY.encode())
     keys.append(Fernet(base64.urlsafe_b64encode(derived)))

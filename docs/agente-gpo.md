@@ -181,32 +181,37 @@ Atenção: se o ficheiro for a versão antiga do script (sem `param(`), o `-Simu
 
 Retirar a GPO de instalação **não desinstala** o agente. Para remover há o script `Desinstalar-Agente-WMA.ps1`, que corre por outra GPO.
 
-**O que o script faz** (a lógica do `Uninstall-Monitoring-Service.ps1` do fornecedor, mais as esperas e as limpezas que lhe faltam):
-1. Para o serviço `WindowsMonitoringAgent` e **espera até ele parar** (até 30 s). Se não parar, termina o processo.
-2. Apaga o registo do serviço e espera que desapareça.
-3. **Renomeia** a pasta `C:\Program Files\WindowsMonitoringAgent` para `…_removido_AAAAMMDD-HHMMSS` (não apaga: guarda os registos).
+**O que o script faz.** Corre o **desinstalador do próprio fornecedor** (`Uninstall-Monitoring-Service.ps1`, que vem dentro do mesmo pacote do instalador),
+de forma que, se o fornecedor o alterar, basta trocar o pacote na partilha e atualizar o `$HashPacote` (nos dois scripts): a lógica da remoção não é nossa.
+1. Copia o pacote da partilha, **confirma o hash**, extrai e procura nele comandos de reinício. Se houver, **não corre**.
+2. Corre o desinstalador do fornecedor.
+3. Rede de segurança, porque o do fornecedor só espera 1 segundo depois de parar o serviço: **espera** que o serviço pare e desapareça (até 30 s), termina o processo se for preciso, e apaga o registo do serviço se o fornecedor não o fez.
+4. **Renomeia** a pasta `C:\Program Files\WindowsMonitoringAgent` para `…_removido_AAAAMMDD-HHMMSS` (não apaga: guarda os registos).
    Sem a pasta original, o instalador e o relatório deixam de ver o agente como instalado.
-4. Apaga a marca do pacote do IIS. O pacote do IIS **não tem desinstalador do fornecedor**, por isso o que ele instalou fica como está.
-5. Confirma no fim que o serviço e a pasta já não existem, e regista tudo em `C:\ProgramData\WMA\instalacao.log`.
+5. Apaga a marca do pacote do IIS. O pacote do IIS **não tem desinstalador do fornecedor**, por isso o que ele instalou fica como está.
+6. Confirma no fim que o serviço e a pasta já não existem, e regista tudo em `C:\ProgramData\WMA\instalacao.log`.
 
 **Nunca reinicia o computador.** O serviço só fica «marcado para apagar» se algo o tiver aberto, e isso resolve-se sozinho.
-O script do fornecedor só esperava 1 segundo depois de parar o serviço, e foi daí que veio a ideia de que era preciso reiniciar.
+Se o computador já não tem o agente, o script só regista «nada a remover».
 
-**Teste antes de usar** (num computador de teste, como administrador). Com `-Simular` só escreve no log o que faria:
+**Configurar:** os três primeiros valores (`$Partilha`, `$Pacote`, `$HashPacote`) são **os mesmos do script de instalação**.
+
+**Teste antes de usar** (num computador de teste, como administrador). Com `-Simular` faz tudo até encontrar o desinstalador, sem o correr:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Desinstalar-Agente-WMA.ps1 -Simular
 Get-Content C:\ProgramData\WMA\instalacao.log -Tail 10
 ```
+Deve ver «SIMULAÇÃO OK» e «sem comandos de reinício no pacote».
 
 ### A GPO de remoção
 1. Copie o script (assinado) para a pasta NETLOGON, junto ao do instalador.
 2. Crie a GPO `SOC - Agente (Remover)`. **Security Filtering:** só o grupo `GPO-SOC-Agent-Uninstall` (tire `Authenticated Users`; em *Delegation* mantenha `Authenticated Users` com **Read**).
 3. *Computer Configuration → Preferences → Control Panel Settings → Scheduled Tasks → New → Scheduled Task (At least Windows 7)*:
    - **General:** Action `Replace`, nome `Remover agente SOC`, `NT AUTHORITY\System`, *Run whether user is logged on or not*, *Run with highest privileges*.
-   - **Triggers:** só **At task creation/modification** (corre uma vez, logo que a tarefa chega).
+   - **Triggers:** dois: **At task creation/modification** (corre logo que a tarefa chega) e **Daily** a uma hora calma (repete se na primeira vez a partilha estava inacessível; depois de removido, só regista «nada a remover»).
    - **Actions:** `powershell.exe`, argumentos `-NoProfile -ExecutionPolicy Bypass -File "\\SERVIDOR\netlogon\PASTA\Desinstalar-Agente-WMA.ps1"`.
    - **Conditions:** nada marcado. **Settings:** *Allow task to be run on demand*, parar ao fim de 1 hora, *Do not start a new instance*.
-   - **Common:** marque **Apply once and do not reapply**, para não voltar a correr em cada refresco.
+   - **Common:** marque **Apply once and do not reapply**, para a tarefa não ser recriada (e voltar a correr) em cada refresco.
 4. Ligue a GPO às mesmas OUs da GPO de instalação.
 
 ### Para a remoção ficar (muito importante)

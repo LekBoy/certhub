@@ -1,45 +1,61 @@
 ﻿<#
 .SYNOPSIS
-  Remove o agente de monitorização do SOC (Windows Monitoring Agent) deste computador.
+  Remove o agente de monitorização do SOC (Windows Monitoring Agent) deste computador, correndo o desinstalador DO FORNECEDOR.
   Pensado para correr por GPO, como SISTEMA, em cada computador do grupo de remoção.
 
 .DESCRIPTION
   1. Só corre com privilégios de administrador (por GPO corre como SISTEMA).
-  2. Para o serviço WindowsMonitoringAgent e ESPERA até ele parar (até 30 s). Se não parar, termina o processo do serviço.
-  3. Apaga o registo do serviço (a mesma lógica do script do fornecedor, mas a esperar que desapareça).
-  4. RENOMEIA a pasta do agente para «WindowsMonitoringAgent_removido_AAAAMMDD-HHMMSS» (não apaga: guarda os registos do agente).
-     Com a pasta renomeada, o instalador e o relatório deixam de ver o agente como instalado.
-  5. Apaga a marca do pacote do IIS (C:\ProgramData\WMA\iis_instalado.txt). O pacote do IIS não tem desinstalador do fornecedor,
-     por isso o que ele instalou fica como está.
-  6. Confirma no fim que o serviço e a pasta já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
+  2. Se o agente não está instalado (sem serviço e sem pasta), só limpa as marcas e termina.
+  3. Copia o pacote .zip da partilha (o mesmo do instalador) para uma pasta local só de administradores.
+  4. CONFIRMA O HASH SHA-256 do pacote. Se não coincidir, não corre nada.
+  5. Extrai o pacote (com proteção contra caminhos maliciosos no zip) e procura nele comandos de reinício. Se houver, NÃO corre.
+  6. Corre o desinstalador do fornecedor (Uninstall-Monitoring-Service.ps1). Se o fornecedor o alterar, basta trocar o pacote
+     na partilha e atualizar $HashPacote: a lógica da remoção vem do pacote, não deste script.
+  7. Depois do fornecedor, rede de segurança deste script:
+     - espera que o serviço pare e desapareça (o do fornecedor só espera 1 s); se o serviço continuar, termina o processo;
+     - RENOMEIA a pasta do agente para «WindowsMonitoringAgent_removido_AAAAMMDD-HHMMSS» (não apaga: guarda os registos), para o
+       instalador e o relatório deixarem de ver o agente como instalado;
+     - apaga a marca do pacote do IIS (o pacote do IIS não tem desinstalador do fornecedor: o que ele instalou fica como está).
+  8. Confirma no fim que o serviço e a pasta já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
-  NUNCA REINICIA O COMPUTADOR (servidores incluídos). Este script não tem nenhum comando de reinício.
-  Se o Windows deixar o serviço «marcado para apagar» (alguém o tem aberto), o log avisa; fica resolvido sozinho quando o
-  processo fechar, sem reinício.
+  NUNCA REINICIA O COMPUTADOR (servidores incluídos). Este script não tem nenhum comando de reinício, e recusa correr um pacote que tenha.
+  O código de saída 3010 («reinício pendente») conta como sucesso; o reinício fica para quando o administrador decidir.
 
-  IMPORTANTE: para a remoção ficar, o computador tem de SAIR do grupo de instalação do agente, senão a GPO de instalação
-  volta a instalá-lo (ver docs/agente-gpo.md, secção «Remover o agente»).
+  IMPORTANTE: para a remoção ficar, o computador tem de SAIR do grupo de instalação do agente (ver docs/agente-gpo.md, secção 9).
 
-  Com -Simular só regista no log o que faria, sem alterar nada.
+  Com -Simular faz tudo até ao fim exceto correr o desinstalador e alterar o computador.
 
   NAO TESTADO num Windows real: experimentar primeiro num computador de teste.
   Não pôr palavras-passe nem chaves neste ficheiro: a pasta da GPO (SYSVOL/NETLOGON) é legível por todos os utilizadores do domínio.
 #>
 
 param(
-    # Teste: regista no log o que faria, mas não para nem apaga nem renomeia nada.
-    [switch]$Simular
+    # Teste: copia, confirma o hash, extrai e procura o desinstalador, mas NÃO o corre nem altera nada no computador.
+    [switch]$Simular,
+    # Teste: usar outra pasta em vez de $Partilha (por exemplo uma pasta local com o zip).
+    [string]$PartilhaAlternativa
 )
 
-# ===================== AJUSTAR (normalmente não é preciso) =====================
+# ===================== AJUSTAR =====================
+# Os três primeiros são os MESMOS valores do script de instalação (é o mesmo pacote).
+$Partilha      = "\\SERVIDORFICHEIROS\Agente$"        # partilha só de leitura para Domain Computers
+$Pacote        = "WMA_Installation_Bundle.zip"         # nome do .zip dentro da partilha
+$HashPacote    = "COLE_AQUI_O_SHA256_DO_PACOTE"        # Get-FileHash .\WMA_Installation_Bundle.zip -Algorithm SHA256
+$Desinstalador = "Uninstall-Monitoring-Service.ps1"    # nome do desinstalador do fornecedor dentro do pacote
+
 $ServicoAgente = "WindowsMonitoringAgent"
 $PastaAgente   = Join-Path $env:ProgramFiles "WindowsMonitoringAgent"
 $EsperaMaxSeg  = 30      # tempo máximo a esperar que o serviço pare e desapareça
-# ================================================================================
+
+# Verificação de reinício: deixar $false. Só passar a $true depois de rever À MÃO os ficheiros apontados no log.
+$IgnorarVerificacaoReinicio = $false
+# ====================================================
 
 $ErrorActionPreference = "Stop"
+if ($PartilhaAlternativa) { $Partilha = $PartilhaAlternativa }
 
 $Base     = Join-Path $env:ProgramData "WMA"
+$Staging  = Join-Path $Base "staging"
 $LogFile  = Join-Path $Base "instalacao.log"
 $MarcaIIS = Join-Path $Base "iis_instalado.txt"
 
@@ -61,6 +77,38 @@ function Write-Log {
     } catch { }
 }
 
+function Expand-ZipSeguro {
+    # Extrai o zip e recusa entradas que saiam da pasta de destino (zip-slip).
+    param([string]$ZipPath, [string]$Destino)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $sep  = [string][System.IO.Path]::DirectorySeparatorChar
+        $raiz = [System.IO.Path]::GetFullPath($Destino).TrimEnd('\', '/') + $sep
+        foreach ($e in $zip.Entries) {
+            $alvo = [System.IO.Path]::GetFullPath((Join-Path $Destino $e.FullName))
+            if (-not $alvo.StartsWith($raiz, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Entrada inválida no zip: $($e.FullName)"
+            }
+            if ($e.FullName.EndsWith("/") -or $e.FullName.EndsWith("\")) {
+                New-Item -ItemType Directory -Force -Path $alvo | Out-Null
+                continue
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path $alvo) | Out-Null
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e, $alvo, $true)
+        }
+    } finally { $zip.Dispose() }
+}
+
+function Find-ComandosDeReinicio {
+    # Procura nos ficheiros de script do pacote comandos que reiniciam ou desligam a máquina.
+    param([string]$Pasta)
+    $padrao = 'Restart-Computer|Stop-Computer|\bshutdown(\.exe)?\b|Win32Shutdown|\s-Restart\b'
+    Get-ChildItem -Path $Pasta -Recurse -File -Include *.ps1, *.psm1, *.bat, *.cmd, *.vbs -ErrorAction SilentlyContinue |
+        Select-String -Pattern $padrao |
+        ForEach-Object { "{0}:{1}: {2}" -f $_.Path.Substring($Pasta.Length).TrimStart('\'), $_.LineNumber, $_.Line.Trim() }
+}
+
 function Wait-Ate {
     # Espera (até $Segundos) que a condição passe a verdadeira. Devolve $true/$false.
     param([scriptblock]$Condicao, [int]$Segundos)
@@ -78,63 +126,118 @@ function Test-ServicoParado {
     return ((-not $s) -or ($s.Status -eq "Stopped"))
 }
 
-function Stop-Agente {
-    if (-not (Test-ServicoExiste)) { return }
-    if (Test-ServicoParado) { Write-Log "[Remoção] O serviço já está parado."; return }
-
-    # Guardar o PID antes de parar, para poder terminar o processo se o serviço não parar.
-    $pidServico = 0
-    $wmi = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServicoAgente'" -ErrorAction SilentlyContinue
-    if ($wmi) { $pidServico = [int]$wmi.ProcessId }
-
-    if ($Simular) { Write-Log "[Remoção] SIMULAÇÃO: pararia o serviço $ServicoAgente (PID $pidServico)."; return }
-
-    Write-Log "[Remoção] A parar o serviço $ServicoAgente."
-    try { Stop-Service -Name $ServicoAgente -Force -ErrorAction Stop } catch { Write-Log "[Remoção] Stop-Service: $($_.Exception.Message)" }
-
-    if (-not (Wait-Ate -Condicao { Test-ServicoParado } -Segundos $EsperaMaxSeg)) {
-        if ($pidServico -gt 0) {
-            Write-Log "[Remoção] O serviço não parou em $EsperaMaxSeg s: a terminar o processo $pidServico."
-            Stop-Process -Id $pidServico -Force -ErrorAction SilentlyContinue
-            Wait-Ate -Condicao { Test-ServicoParado } -Segundos 10 | Out-Null
-        }
+function Invoke-DesinstaladorFornecedor {
+    # Copia o zip, confirma o hash, extrai, verifica que não há reinícios e corre o desinstalador do fornecedor.
+    # Devolve $true só se o desinstalador correu e terminou bem.
+    $zipPartilha = Join-Path $Partilha $Pacote
+    if (-not (Test-Path $zipPartilha)) {
+        Write-Log "[Remoção] ERRO: pacote não acessível em $zipPartilha (sem rede ou sem permissão). Nova tentativa na próxima execução."
+        return $false
     }
-    if (Test-ServicoParado) { Write-Log "[Remoção] Serviço parado." } else { Write-Log "[Remoção] AVISO: o serviço continua a correr." }
+    if ($HashPacote -like "COLE_AQUI*") {
+        Write-Log "[Remoção] ERRO: o script ainda não foi configurado (HashPacote)."
+        return $false
+    }
+
+    if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging }
+    Protect-Folder $Staging
+    $zipLocal = Join-Path $Staging $Pacote
+    $destino  = Join-Path $Staging "pacote"
+
+    try {
+        Copy-Item -Path $zipPartilha -Destination $zipLocal -Force
+        Write-Log "[Remoção] Pacote copiado para a pasta local."
+
+        $hashReal = (Get-FileHash -Path $zipLocal -Algorithm SHA256).Hash
+        if ($hashReal -ne $HashPacote.Trim().ToUpper()) {
+            Write-Log "[Remoção] ERRO: o hash do pacote NÃO coincide (obtido $hashReal). Remoção cancelada."
+            return $false
+        }
+        Write-Log "[Remoção] Hash do pacote confirmado."
+
+        Expand-ZipSeguro -ZipPath $zipLocal -Destino $destino
+        $desinst = Get-ChildItem -Path $destino -Recurse -File -Filter $Desinstalador | Select-Object -First 1
+        if (-not $desinst) {
+            Write-Log "[Remoção] ERRO: o desinstalador $Desinstalador não existe dentro do pacote."
+            return $false
+        }
+
+        $reinicios = @(Find-ComandosDeReinicio -Pasta $destino)
+        foreach ($linha in $reinicios) { Write-Log "[Remoção] REINÍCIO NO PACOTE: $linha" }
+
+        if ($Simular) {
+            $estado = if ($reinicios.Count -gt 0) { "ATENÇÃO: $($reinicios.Count) comando(s) de reinício no pacote (ver acima); a remoção real seria bloqueada" } else { "sem comandos de reinício no pacote" }
+            Write-Log "[Remoção] SIMULAÇÃO OK: pacote copiado, hash confirmado, desinstalador encontrado em $($desinst.FullName); $estado. Não foi alterado nada."
+            return $false
+        }
+        if ($reinicios.Count -gt 0 -and -not $IgnorarVerificacaoReinicio) {
+            Write-Log "[Remoção] ERRO: o pacote tem comandos que podem reiniciar a máquina. Remoção cancelada (este script nunca reinicia). Rever os ficheiros indicados acima."
+            return $false
+        }
+
+        Write-Log "[Remoção] A correr o desinstalador do fornecedor."
+        $ps = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+        $proc = Start-Process -FilePath $ps -WorkingDirectory $desinst.DirectoryName -Wait -PassThru -WindowStyle Hidden `
+            -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $desinst.FullName + '"'))
+        $codigo = $proc.ExitCode
+        if ($codigo -eq 3010) {
+            Write-Log "[Remoção] Desinstalador terminou com 3010: REINÍCIO PENDENTE. O script não reinicia; reiniciar quando for conveniente."
+        } elseif ($codigo -eq 1641) {
+            Write-Log "[Remoção] AVISO: o desinstalador terminou com 1641 (iniciou um reinício por conta própria). Isto não vem deste script; falar com o fornecedor."
+        } elseif ($codigo -ne 0) {
+            Write-Log "[Remoção] ERRO: o desinstalador terminou com o código $codigo."
+            return $false
+        } else {
+            Write-Log "[Remoção] Desinstalador do fornecedor terminou sem erros."
+        }
+        return $true
+    } finally {
+        if (Test-Path $Staging) { Remove-Item -Recurse -Force $Staging -ErrorAction SilentlyContinue }
+    }
 }
 
-function Remove-ServicoAgente {
-    if (-not (Test-ServicoExiste)) { return }
-    if ($Simular) { Write-Log "[Remoção] SIMULAÇÃO: apagaria o registo do serviço $ServicoAgente."; return }
-
-    Write-Log "[Remoção] A apagar o registo do serviço."
-    & sc.exe delete $ServicoAgente | Out-Null
-    $codigo = $LASTEXITCODE
-    if ($codigo -ne 0 -and $codigo -ne 1060 -and $codigo -ne 1072) {
-        Write-Log "[Remoção] AVISO: sc delete terminou com o código $codigo."
-    }
-    if (Wait-Ate -Condicao { -not (Test-ServicoExiste) } -Segundos $EsperaMaxSeg) {
-        Write-Log "[Remoção] Registo do serviço apagado."
-    } else {
-        Write-Log "[Remoção] AVISO: o serviço ficou «marcado para apagar» (algo ainda o tem aberto). Completa-se sozinho quando fechar; não é preciso reiniciar."
-    }
-}
-
-function Rename-PastaAgente {
-    if (-not (Test-Path $PastaAgente)) { return }
-    $novoNome = (Split-Path $PastaAgente -Leaf) + "_removido_" + (Get-Date).ToString("yyyyMMdd-HHmmss")
-    if ($Simular) { Write-Log "[Remoção] SIMULAÇÃO: renomearia $PastaAgente para $novoNome."; return }
-
-    for ($i = 1; $i -le 5; $i++) {
-        try {
-            Rename-Item -Path $PastaAgente -NewName $novoNome -ErrorAction Stop
-            Write-Log "[Remoção] Pasta renomeada para $novoNome."
-            return
-        } catch {
-            Write-Log "[Remoção] Tentativa $i de renomear a pasta falhou: $($_.Exception.Message)"
-            Start-Sleep -Seconds 5
+function Complete-Remocao {
+    # Rede de segurança depois do desinstalador do fornecedor.
+    if (Test-ServicoExiste) {
+        if (-not (Wait-Ate -Condicao { -not (Test-ServicoExiste) } -Segundos $EsperaMaxSeg)) {
+            # O serviço continua: tentar parar, e terminar o processo se for preciso.
+            $pidServico = 0
+            $wmi = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServicoAgente'" -ErrorAction SilentlyContinue
+            if ($wmi) { $pidServico = [int]$wmi.ProcessId }
+            if (-not (Test-ServicoParado)) {
+                Write-Log "[Remoção] O serviço continua a correr: a parar."
+                try { Stop-Service -Name $ServicoAgente -Force -ErrorAction Stop } catch { Write-Log "[Remoção] Stop-Service: $($_.Exception.Message)" }
+                if (-not (Wait-Ate -Condicao { Test-ServicoParado } -Segundos $EsperaMaxSeg) -and $pidServico -gt 0) {
+                    Write-Log "[Remoção] O serviço não parou: a terminar o processo $pidServico."
+                    Stop-Process -Id $pidServico -Force -ErrorAction SilentlyContinue
+                    Wait-Ate -Condicao { Test-ServicoParado } -Segundos 10 | Out-Null
+                }
+            }
+            if (Test-ServicoExiste) {
+                # O desinstalador não apagou o registo do serviço: fazê-lo aqui.
+                & sc.exe delete $ServicoAgente | Out-Null
+                Wait-Ate -Condicao { -not (Test-ServicoExiste) } -Segundos $EsperaMaxSeg | Out-Null
+            }
+        }
+        if (Test-ServicoExiste) {
+            Write-Log "[Remoção] AVISO: o serviço ficou «marcado para apagar» (algo ainda o tem aberto). Completa-se sozinho quando fechar; não é preciso reiniciar."
         }
     }
-    Write-Log "[Remoção] ERRO: não foi possível renomear a pasta $PastaAgente."
+
+    if (Test-Path $PastaAgente) {
+        $novoNome = (Split-Path $PastaAgente -Leaf) + "_removido_" + (Get-Date).ToString("yyyyMMdd-HHmmss")
+        $feito = $false
+        for ($i = 1; $i -le 5 -and -not $feito; $i++) {
+            try {
+                Rename-Item -Path $PastaAgente -NewName $novoNome -ErrorAction Stop
+                Write-Log "[Remoção] Pasta renomeada para $novoNome."
+                $feito = $true
+            } catch {
+                Write-Log "[Remoção] Tentativa $i de renomear a pasta falhou: $($_.Exception.Message)"
+                Start-Sleep -Seconds 5
+            }
+        }
+    }
 }
 
 # ----------------------------- Principal -----------------------------
@@ -155,20 +258,24 @@ try {
         Write-Log "[Remoção] Agente não encontrado (sem serviço e sem pasta). Nada a remover."
     } else {
         Write-Log "[Remoção] A remover o agente (serviço: $temServico, pasta: $temPasta)."
-        Stop-Agente
-        Remove-ServicoAgente
-        Rename-PastaAgente
+        $correu = Invoke-DesinstaladorFornecedor
+        if ($correu) {
+            Complete-Remocao
+        } elseif (-not $Simular) {
+            # Sem desinstalador (rede, hash, reinício no pacote): não mexer em nada, tentar outra vez mais tarde.
+            exit 1
+        }
     }
 
-    # A marca do pacote do IIS sai sempre, para um futuro reinstalar voltar a instalar o pacote do IIS.
-    if (Test-Path $MarcaIIS) {
-        if ($Simular) { Write-Log "[Remoção] SIMULAÇÃO: apagaria $MarcaIIS." }
-        else { Remove-Item -Path $MarcaIIS -Force; Write-Log "[Remoção] Marca do pacote do IIS apagada." }
+    # A marca do pacote do IIS sai sempre que o agente já não existe, para um futuro reinstalar voltar a instalar o pacote do IIS.
+    if ((Test-Path $MarcaIIS) -and -not $Simular -and -not (Test-ServicoExiste) -and -not (Test-Path $PastaAgente)) {
+        Remove-Item -Path $MarcaIIS -Force
+        Write-Log "[Remoção] Marca do pacote do IIS apagada."
     }
 
     if ($Simular) {
         Write-Log "[Remoção] SIMULAÇÃO terminada. Não foi alterado nada."
-    } else {
+    } elseif ($temServico -or $temPasta) {
         $servicoOk = -not (Test-ServicoExiste)
         $pastaOk   = -not (Test-Path $PastaAgente)
         if ($servicoOk -and $pastaOk) {

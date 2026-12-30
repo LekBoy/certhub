@@ -16,9 +16,9 @@ from portal.clientip import client_ip
 from portal.pagination import paginate
 from portal.permissions import perm_required
 
-from . import importer, reports
-from .forms import ServerForm
-from .models import InstalledProgram, ProgramChange, ReportToken, Server, KINDS, STATUSES, STALE_DAYS, kind_filter, status_filters
+from . import importer, reports, versions
+from .forms import ServerForm, VulnerabilityForm
+from .models import InstalledProgram, Vulnerability, ProgramChange, ReportToken, Server, KINDS, STATUSES, STALE_DAYS, kind_filter, status_filters
 
 MODULE = "servidores"
 
@@ -282,3 +282,97 @@ def server_add(request):
         messages.success(request, f"Servidor {server.name} adicionado.")
         return redirect("servidores:list")
     return render(request, "servidores/add.html", {"form": form})
+
+
+# ---------------------------------------------------------------- Vulnerabilidades
+
+VIEW_VULN = "servidores.view_vulnerabilities"
+MANAGE_VULN = "servidores.manage_vulnerabilities"
+
+
+@perm_required(VIEW_VULN)
+def vuln_list(request):
+    items = []
+    for v in Vulnerability.objects.all():
+        v.counts = versions.summary(versions.matches(v))
+        v.total = v.counts["servers"] + v.counts["pcs"] + v.counts["other"] + v.counts["unknown"]
+        items.append(v)
+    return render(request, "servidores/vulns.html", {"items": items})
+
+
+def _vuln_rows(request, vuln):
+    """Instalações afetadas, com filtro por tipo e por estado (afetada / versão não comparável)."""
+    kind = request.GET.get("kind", "")
+    state = request.GET.get("state", "")
+    rows = versions.matches(vuln)
+    if kind in dict(KINDS):
+        rows = [(p, st) for p, st in rows if p.server.kind == kind]
+    if state in (versions.AFFECTED, versions.UNKNOWN):
+        rows = [(p, st) for p, st in rows if st == state]
+    return rows, {"kind": kind, "state": state}
+
+
+@perm_required(VIEW_VULN)
+def vuln_detail(request, pk):
+    vuln = get_object_or_404(Vulnerability, pk=pk)
+    rows, f = _vuln_rows(request, vuln)
+    page, keep = paginate(request, rows, per_page=50)
+    summary = versions.summary(versions.matches(vuln))
+    return render(request, "servidores/vuln_detail.html", {
+        "vuln": vuln, "page": page, "keep": keep, "filters": f, "kinds": KINDS, "summary": summary,
+        "fixed": not any(summary.values())})
+
+
+@perm_required(VIEW_VULN)
+def vuln_export(request, pk):
+    vuln = get_object_or_404(Vulnerability, pk=pk)
+    rows, _ = _vuln_rows(request, vuln)
+    resp = HttpResponse(content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="vulnerabilidade-{vuln.pk}.csv"'
+    resp.write("\ufeff")  # Excel reconhece UTF-8
+    w = csv.writer(resp, delimiter=";")
+    w.writerow(["Vulnerabilidade", "Computador", "Tipo", "IP", "Programa", "Versão instalada", "Estado", "Instalado desde",
+                "Último contacto"])
+    for p, st in rows:
+        w.writerow([_csv_safe(x) for x in (
+            vuln.title, p.server.name, p.server.kind_label, p.server.ip_address or "", p.name, p.version,
+            "Afetado" if st == versions.AFFECTED else "Versão não comparável",
+            timezone.localtime(p.first_seen).strftime("%Y-%m-%d"),
+            timezone.localtime(p.server.last_report).strftime("%Y-%m-%d %H:%M") if p.server.last_report else "")])
+    return resp
+
+
+@perm_required(MANAGE_VULN)
+def vuln_add(request):
+    form = VulnerabilityForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        vuln = form.save(commit=False)
+        vuln.created_by = request.user
+        vuln.save()
+        audit(request, "vulnerability_added", vuln.title, f"{vuln.severity}; {vuln.versions_label}", module=MODULE)
+        messages.success(request, "Vulnerabilidade declarada.")
+        return redirect("servidores:vuln", pk=vuln.pk)
+    return render(request, "servidores/vuln_form.html", {"form": form, "vuln": None})
+
+
+@perm_required(MANAGE_VULN)
+def vuln_edit(request, pk):
+    vuln = get_object_or_404(Vulnerability, pk=pk)
+    form = VulnerabilityForm(request.POST or None, instance=vuln)
+    if request.method == "POST" and form.is_valid():
+        vuln = form.save()
+        audit(request, "vulnerability_edited", vuln.title, f"{vuln.severity}; {vuln.versions_label}", module=MODULE)
+        messages.success(request, "Vulnerabilidade atualizada.")
+        return redirect("servidores:vuln", pk=vuln.pk)
+    return render(request, "servidores/vuln_form.html", {"form": form, "vuln": vuln})
+
+
+@perm_required(MANAGE_VULN)
+@require_POST
+def vuln_delete(request, pk):
+    vuln = get_object_or_404(Vulnerability, pk=pk)
+    title = vuln.title
+    vuln.delete()
+    audit(request, "vulnerability_deleted", title, "", module=MODULE)
+    messages.success(request, "Vulnerabilidade apagada.")
+    return redirect("servidores:vulns")

@@ -3,7 +3,8 @@ from django import forms
 from portal.forms import TailwindMixin
 
 from .importer import NAME_RE
-from .models import Server
+from . import versions
+from .models import Server, Vulnerability
 
 
 class ServerForm(TailwindMixin, forms.ModelForm):
@@ -23,3 +24,44 @@ class ServerForm(TailwindMixin, forms.ModelForm):
         if Server.objects.filter(name=name).exists():
             raise forms.ValidationError("Este servidor já está na lista.")
         return name
+
+
+class VulnerabilityForm(TailwindMixin, forms.ModelForm):
+    class Meta:
+        model = Vulnerability
+        fields = ["title", "names", "min_version", "fixed_version", "severity", "reference", "note"]
+        widgets = {"names": forms.Textarea(attrs={"rows": 3}), "note": forms.Textarea(attrs={"rows": 3})}
+        help_texts = {
+            "title": "Ex.: OpenSSL 3.x anterior a 3.0.13",
+            "names": "Um por linha. Basta o nome conter o texto (sem distinguir maiúsculas): «openssl» apanha «OpenSSL 3.0.1 (64-bit)». Mínimo 3 letras.",
+            "min_version": "Opcional. Só números separados por pontos (ex.: 3.0.0). Vazio = desde a primeira.",
+            "fixed_version": "Opcional. Versão que já corrige o problema: são afetadas as anteriores. Vazio = todas as versões.",
+            "reference": "CVE ou ligação (https://…).",
+        }
+
+    def clean_names(self):
+        lines = [n.strip() for n in self.cleaned_data["names"].splitlines() if n.strip()]
+        if not lines:
+            raise forms.ValidationError("Indique pelo menos um nome de programa.")
+        if any(len(n) < 3 for n in lines):
+            raise forms.ValidationError("Cada nome precisa de pelo menos 3 caracteres (senão apanhava programas a mais).")
+        return "\n".join(lines)
+
+    def _version(self, field):
+        value = self.cleaned_data[field].strip()
+        if value and versions.parse(value) is None:
+            raise forms.ValidationError("Use só números separados por pontos, como 3.0.13.")
+        return value
+
+    def clean_min_version(self):
+        return self._version("min_version")
+
+    def clean_fixed_version(self):
+        return self._version("fixed_version")
+
+    def clean(self):
+        data = super().clean()
+        lo, hi = data.get("min_version"), data.get("fixed_version")
+        if lo and hi and versions.compare(versions.parse(lo), versions.parse(hi)) >= 0:
+            self.add_error("fixed_version", "A versão corrigida tem de ser superior à versão inicial.")
+        return data

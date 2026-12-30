@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ vuln.title }}{% endblock %}
+{% block heading %}{{ vuln.title }}{% endblock %}
+{% block actions %}<div class="flex gap-2"><a href="{% url 'servidores:vulns' %}" class="btn-secondary">Voltar</a><a href="{% url 'servidores:vuln_export' vuln.pk %}?{{ keep }}" class="btn-secondary">Exportar CSV</a>{% if perms.servidores.manage_vulnerabilities %}<a href="{% url 'servidores:vuln_edit' vuln.pk %}" class="btn-secondary">Editar</a>{% endif %}</div>{% endblock %}
+{% block content %}
+<section class="card mb-5 p-5 text-sm text-slate-700">
+  <div class="flex flex-wrap items-center gap-3"><span class="{{ vuln.severity_class }}">{{ vuln.get_severity_display }}</span><span>Versões afetadas: <strong>{{ vuln.versions_label }}</strong></span>
+    {% if vuln.reference_url %}<a href="{{ vuln.reference_url }}" target="_blank" rel="noopener noreferrer" class="text-brand-600 hover:underline">{{ vuln.reference }}</a>{% elif vuln.reference %}<span>{{ vuln.reference }}</span>{% endif %}</div>
+  <p class="mt-2 text-xs text-slate-500">Programas: {{ vuln.name_list|join:", " }}</p>
+  {% if vuln.note %}<p class="mt-3 whitespace-pre-line">{{ vuln.note }}</p>{% endif %}
+  <dl class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div><dt class="text-xs text-slate-500">Servidores afetados</dt><dd class="text-2xl font-semibold text-slate-900">{{ summary.servers }}</dd></div>
+    <div><dt class="text-xs text-slate-500">PCs afetados</dt><dd class="text-2xl font-semibold text-slate-900">{{ summary.pcs }}</dd></div>
+    <div><dt class="text-xs text-slate-500">Tipo desconhecido</dt><dd class="text-2xl font-semibold text-slate-900">{{ summary.other }}</dd></div>
+    <div><dt class="text-xs text-slate-500">Versão não comparável</dt><dd class="text-2xl font-semibold text-slate-900">{{ summary.unknown }}</dd></div>
+  </dl>
+  {% if fixed %}<p class="mt-3 text-emerald-600">Nenhum computador afetado neste momento.</p>{% endif %}
+</section>
+<form method="get" class="mb-4 flex flex-col gap-3 lg:flex-row">
+  <select name="kind" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+    <option value="">Servidores e PCs</option>
+    {% for code, label in kinds %}<option value="{{ code }}" {% if filters.kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <select name="state" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500">
+    <option value="">Afetados e por rever</option>
+    <option value="affected" {% if filters.state == "affected" %}selected{% endif %}>Só afetados</option>
+    <option value="unknown" {% if filters.state == "unknown" %}selected{% endif %}>Só versão não comparável</option>
+  </select>
+  <button class="btn-secondary" type="submit">Filtrar</button>
+</form>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Computador</th><th class="th">Programa</th><th class="th">Versão</th><th class="th">Estado</th><th class="th">Último contacto</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for p, st in page %}
+    <tr class="hover:bg-slate-50">
+      <td class="td"><a href="{% url 'servidores:detail' p.server.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ p.server.name }}</a><div class="text-xs text-slate-500">{{ p.server.ip_address|default:"" }}{% if p.server.os %} · {{ p.server.kind_label }}{% endif %}</div></td>
+      <td class="td">{{ p.name }}</td>
+      <td class="td whitespace-nowrap">{{ p.version|default:"—" }}</td>
+      <td class="td">{% if st == "affected" %}<span class="badge-red">Afetado</span>{% else %}<span class="badge-amber">Versão não comparável</span>{% endif %}</td>
+      <td class="td whitespace-nowrap">{{ p.server.last_report|date:"d/m/Y H:i"|default:"—" }}{% if p.server.status == "stale" %} <span class="badge-amber">Sem contacto</span>{% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="5" class="px-5 py-12 text-center text-sm text-slate-500">Nenhuma instalação corresponde aos filtros.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% include "_pagination.html" with label="instalações" %}
+</div>
+{% if perms.servidores.manage_vulnerabilities %}
+<form method="post" action="{% url 'servidores:vuln_delete' vuln.pk %}" class="mt-6 text-right" onsubmit="return confirm('Apagar esta vulnerabilidade?');">{% csrf_token %}<button class="text-xs text-red-600 hover:underline" type="submit">Apagar vulnerabilidade</button></form>
+{% endif %}
+{% endblock %}

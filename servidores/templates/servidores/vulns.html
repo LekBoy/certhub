@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Vulnerabilidades{% endblock %}
+{% block heading %}Vulnerabilidades{% endblock %}
+{% block actions %}{% if perms.servidores.manage_vulnerabilities %}<a href="{% url 'servidores:vuln_add' %}" class="btn-primary">Declarar vulnerabilidade</a>{% endif %}{% endblock %}
+{% block content %}
+<p class="mb-4 text-sm text-slate-600">Regras declaradas à mão, cruzadas com o software instalado. «Não aparece» não quer dizer «não tem»: programas portáteis, bibliotecas dentro de outros produtos e computadores sem contacto recente não são vistos.</p>
+<div class="card overflow-hidden"><div class="overflow-x-auto">
+<table class="min-w-full divide-y divide-slate-200">
+  <thead class="bg-slate-50"><tr><th class="th">Vulnerabilidade</th><th class="th">Gravidade</th><th class="th">Versões afetadas</th><th class="th">Servidores</th><th class="th">PCs</th><th class="th">Por rever</th></tr></thead>
+  <tbody class="divide-y divide-slate-100">
+  {% for v in items %}
+    <tr class="hover:bg-slate-50">
+      <td class="td"><a href="{% url 'servidores:vuln' v.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ v.title }}</a>{% if not v.total %}<div class="text-xs text-emerald-600">Sem computadores afetados</div>{% endif %}</td>
+      <td class="td"><span class="{{ v.severity_class }}">{{ v.get_severity_display }}</span></td>
+      <td class="td">{{ v.versions_label }}</td>
+      <td class="td">{{ v.counts.servers }}</td>
+      <td class="td">{{ v.counts.pcs }}</td>
+      <td class="td">{{ v.counts.unknown }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">Ainda não há vulnerabilidades declaradas.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

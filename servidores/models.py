@@ -67,6 +67,8 @@ class Server(models.Model):
         permissions = [
             ("access_servidores", "Aceder ao módulo Servidores"),
             ("manage_servers", "Gerir servidores e tokens"),
+            ("view_vulnerabilities", "Ver vulnerabilidades"),
+            ("manage_vulnerabilities", "Gerir vulnerabilidades"),
         ]
 
     def __str__(self):
@@ -189,3 +191,52 @@ class ProgramChange(models.Model):
 
     class Meta:
         ordering = ["-at", "-id"]
+
+
+class Vulnerability(models.Model):
+    """Regra declarada à mão: «este programa, nestas versões, é vulnerável». O InfraHub cruza-a com o inventário."""
+
+    class Severity(models.TextChoices):
+        CRITICAL = "critical", "Crítica"
+        HIGH = "high", "Alta"
+        MEDIUM = "medium", "Média"
+        LOW = "low", "Baixa"
+
+    title = models.CharField("título", max_length=200)
+    names = models.TextField("nomes do programa", help_text="Um por linha.")
+    min_version = models.CharField("a partir da versão", max_length=64, blank=True)
+    fixed_version = models.CharField("corrigida na versão", max_length=64, blank=True)
+    severity = models.CharField("gravidade", max_length=10, choices=Severity.choices, default=Severity.HIGH)
+    reference = models.CharField("referência", max_length=300, blank=True)
+    note = models.TextField("nota", blank=True)
+    created_by = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def name_list(self) -> list[str]:
+        return [n.strip() for n in self.names.splitlines() if n.strip()]
+
+    @property
+    def severity_class(self) -> str:
+        return {"critical": "badge-red", "high": "badge-red", "medium": "badge-amber", "low": "badge-slate"}[self.severity]
+
+    @property
+    def reference_url(self) -> str:
+        return self.reference if self.reference.startswith("https://") else ""
+
+    @property
+    def versions_label(self) -> str:
+        if self.min_version and self.fixed_version:
+            return f"de {self.min_version} até antes de {self.fixed_version}"
+        if self.fixed_version:
+            return f"antes de {self.fixed_version}"
+        if self.min_version:
+            return f"{self.min_version} e superiores"
+        return "todas as versões"

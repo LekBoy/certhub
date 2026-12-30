@@ -483,3 +483,105 @@ class KindTests(TestCase):
     def test_links_keep_the_kind(self):
         r = self.client.get("/servidores/programas/?kind=pc")
         self.assertContains(r, "&kind=pc")
+
+
+# ---------------------------------------------------------------- Vulnerabilidades
+from django.utils import timezone as _tz
+
+from . import versions as _v
+from .models import Vulnerability
+
+
+class VersionTests(TestCase):
+    def test_parse_only_clean_versions(self):
+        self.assertEqual(_v.parse("3.0.13"), (3, 0, 13))
+        self.assertEqual(_v.parse(" v1.2 "), (1, 2))
+        for bad in ("", "2.0-beta", "8 Update 451", "1.2.x"):
+            self.assertIsNone(_v.parse(bad), bad)
+
+    def test_compare_pads_with_zeros_and_is_numeric(self):
+        self.assertEqual(_v.compare((3, 0), (3, 0, 0)), 0)
+        self.assertEqual(_v.compare((3, 0, 9), (3, 0, 13)), -1)  # 9 < 13, não por texto
+        self.assertEqual(_v.compare((10,), (9, 9, 9)), 1)
+
+    def test_status_ranges(self):
+        s = _v.status_of
+        self.assertEqual(s("3.0.9", "", "3.0.13"), "affected")
+        self.assertIsNone(s("3.0.13", "", "3.0.13"))          # a versão corrigida já não é afetada
+        self.assertIsNone(s("2.9", "3.0.0", "3.0.13"))        # abaixo do intervalo
+        self.assertEqual(s("3.0.0", "3.0.0", "3.0.13"), "affected")
+        self.assertEqual(s("3.1", "3.0.0", ""), "affected")
+        self.assertEqual(s("2.0-beta", "", "3.0"), "unknown")  # não comparável: a rever, nunca ignorada
+        self.assertEqual(s("", "", "3.0"), "unknown")
+        self.assertEqual(s("qualquer", "", ""), "affected")    # sem limites = todas as versões
+
+
+class VulnerabilityTests(TestCase):
+    def setUp(self):
+        now = _tz.now()
+        self.srv = Server.objects.create(name="srv01", os="Windows Server 2022", last_report=now)
+        self.pc = Server.objects.create(name="pc01", os="Windows 11 Pro", last_report=now)
+        self.off = Server.objects.create(name="old", os="Windows 11 Pro", is_active=False)
+        for srv, name, ver in [(self.srv, "OpenSSL 3.0.1 (64-bit)", "3.0.1"), (self.pc, "OpenSSL", "3.0.13"),
+                               (self.off, "OpenSSL", "3.0.1"), (self.pc, "OpenSSL Light", "weird")]:
+            InstalledProgram.objects.create(server=srv, name=name, version=ver, last_seen=now)
+        InstalledProgram.objects.create(server=self.srv, name="OpenSSL antigo", version="1.0", last_seen=now, removed_at=now)
+        self.vuln = Vulnerability.objects.create(title="OpenSSL < 3.0.13", names="openssl", fixed_version="3.0.13")
+
+    def test_matches_active_only_and_flags_unknown(self):
+        rows = {(p.server.name, p.name): st for p, st in _v.matches(self.vuln)}
+        self.assertEqual(rows, {("srv01", "OpenSSL 3.0.1 (64-bit)"): "affected", ("pc01", "OpenSSL Light"): "unknown"})
+        self.assertEqual(_v.summary(_v.matches(self.vuln)), {"servers": 1, "pcs": 0, "unknown": 1, "other": 0})
+
+    def test_permissions(self):
+        url = f"/servidores/vulnerabilidades/{self.vuln.pk}/"
+        self.client.force_login(make_user("ver", "access_servidores", "view_server"))
+        self.assertEqual(self.client.get("/servidores/vulnerabilidades/").status_code, 403)  # ver computadores não basta
+        self.client.force_login(make_user("v2", "access_servidores", "view_vulnerabilities"))
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get("/servidores/vulnerabilidades/nova/").status_code, 403)
+        self.assertEqual(self.client.post(url + "apagar/").status_code, 403)
+        self.assertTrue(Vulnerability.objects.exists())
+
+    def test_add_edit_delete_are_audited(self):
+        self.client.force_login(make_user("adm", "access_servidores", "view_vulnerabilities", "manage_vulnerabilities"))
+        r = self.client.post("/servidores/vulnerabilidades/nova/", {
+            "title": "Java", "names": "java\n7-zip", "min_version": "", "fixed_version": "8.0.451", "severity": "high",
+            "reference": "CVE-2026-1", "note": ""})
+        v = Vulnerability.objects.get(title="Java")
+        self.assertRedirects(r, f"/servidores/vulnerabilidades/{v.pk}/")
+        self.assertEqual(v.created_by.username, "adm")
+        self.client.post(f"/servidores/vulnerabilidades/{v.pk}/editar/", {
+            "title": "Java 2", "names": "java", "min_version": "", "fixed_version": "8.0.451", "severity": "low",
+            "reference": "", "note": ""})
+        self.client.post(f"/servidores/vulnerabilidades/{v.pk}/apagar/")
+        self.assertFalse(Vulnerability.objects.filter(pk=v.pk).exists())
+        for action in ("vulnerability_added", "vulnerability_edited", "vulnerability_deleted"):
+            self.assertTrue(AuditEvent.objects.filter(action=action, module="servidores").exists(), action)
+
+    def test_form_rejects_bad_input(self):
+        from .forms import VulnerabilityForm
+        base = {"title": "x", "names": "openssl", "severity": "high", "min_version": "", "fixed_version": "3.0.13"}
+        self.assertTrue(VulnerabilityForm(base).is_valid())
+        for change in ({"names": "  \n "}, {"names": "ab"}, {"fixed_version": "3.0-beta"}, {"min_version": "4.0"}):
+            self.assertFalse(VulnerabilityForm({**base, **change}).is_valid(), change)
+
+    def test_detail_filters_and_csv(self):
+        self.client.force_login(make_user("v", "access_servidores", "view_vulnerabilities"))
+        url = f"/servidores/vulnerabilidades/{self.vuln.pk}/"
+        body = self.client.get(url + "?kind=server").content.decode()
+        self.assertIn("srv01", body)
+        self.assertNotIn("pc01", body)
+        csv_text = self.client.get(url + "export.csv").content.decode("utf-8")
+        self.assertIn("srv01", csv_text)
+        self.assertIn("Versão não comparável", csv_text)
+        self.assertNotIn(";old;", csv_text)
+
+    def test_reference_link_only_for_https(self):
+        v = Vulnerability(reference="javascript:alert(1)")
+        self.assertEqual(v.reference_url, "")
+        self.assertEqual(Vulnerability(reference="https://nvd.nist.gov/x").reference_url, "https://nvd.nist.gov/x")
+
+    def test_list_page(self):
+        self.client.force_login(make_user("v", "access_servidores", "view_vulnerabilities"))
+        self.assertContains(self.client.get("/servidores/vulnerabilidades/"), "OpenSSL &lt; 3.0.13")

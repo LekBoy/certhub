@@ -31,7 +31,7 @@ class ServerForm(TailwindMixin, forms.ModelForm):
 class VulnerabilityForm(TailwindMixin, forms.ModelForm):
     class Meta:
         model = Vulnerability
-        fields = ["title", "names", "min_version", "fixed_version", "severity", "reference", "note"]
+        fields = ["title", "names", "min_version", "fixed_version", "severity", "reference", "note", "auto_notify"]
         widgets = {"names": forms.Textarea(attrs={"rows": 3}), "note": forms.Textarea(attrs={"rows": 3})}
         help_texts = {
             "title": "Ex.: OpenSSL 3.x anterior a 3.0.13",

@@ -687,3 +687,112 @@ class VulnEmailTests(TestCase):
         self.assertEqual(VulnSettings.load().domains, ["bca.cv"])
         self.client.post("/servidores/vulnerabilidades/destinatarios/dominios/", {"allowed_domains": "@BCA.cv, outro.cv"})
         self.assertEqual(VulnSettings.load().domains, ["bca.cv", "outro.cv"])
+
+
+# ---------------------------------------------------------------- Vulnerabilidades: envio automático e resolução
+from datetime import timedelta as _td
+
+from . import vulnalerts as _va
+
+
+class AutoAlertTests(TestCase):
+    def setUp(self):
+        self.now = _tz.now()
+        self.s1 = Server.objects.create(name="a1", os="Windows Server 2022", last_report=self.now)
+        self.s2 = Server.objects.create(name="a2", os="Windows 11", last_report=self.now)
+        self.p1 = InstalledProgram.objects.create(server=self.s1, name="OpenSSL", version="3.0.1", last_seen=self.now)
+        self.vuln = Vulnerability.objects.create(title="OpenSSL", names="openssl", fixed_version="3.0.13")
+        VulnRecipient.objects.create(email="ana@bca.cv")
+        patcher = _mock.patch.object(_notify, "deliver")
+        self.deliver = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_(self, **kw):
+        return _va.run(now=self.now, **kw)
+
+    def test_sends_once_then_only_for_new_machines(self):
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 1)
+        self.vuln.refresh_from_db()
+        self.assertEqual(self.vuln.notified_servers, [self.s1.pk])
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 1)  # nada de novo
+        InstalledProgram.objects.create(server=self.s2, name="OpenSSL", version="3.0.2", last_seen=self.now)
+        self.assertIn("20 horas", " ".join(self.run_()))  # há novo, mas já houve um resumo hoje
+        self.assertEqual(self.deliver.call_count, 1)
+        VulnEmailLog.objects.update(at=self.now - _td(hours=25))
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 2)
+
+    def test_dry_run_changes_nothing(self):
+        out = self.run_(dry_run=True)
+        self.assertIn("enviaria", out[0])
+        self.deliver.assert_not_called()
+        self.assertFalse(VulnEmailLog.objects.exists())
+
+    def test_auto_notify_off_and_no_recipients(self):
+        self.vuln.auto_notify = False
+        self.vuln.save()
+        self.run_()
+        self.deliver.assert_not_called()
+        self.vuln.auto_notify = True
+        self.vuln.save()
+        VulnRecipient.objects.update(is_active=False)
+        self.assertIn("não há destinatários", " ".join(self.run_()))
+        self.deliver.assert_not_called()
+
+    def test_failed_send_is_retried_next_run(self):
+        self.deliver.side_effect = _notify.SendError("sem SMTP")
+        self.assertIn("FALHOU", " ".join(self.run_()))
+        self.vuln.refresh_from_db()
+        self.assertEqual(self.vuln.notified_servers, [])
+        self.deliver.side_effect = None
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 2)
+
+    def test_resolved_when_clean_and_notifies_once(self):
+        self.run_()
+        self.p1.removed_at = self.now
+        self.p1.save()
+        self.assertIn("resolvida", " ".join(self.run_()))
+        self.vuln.refresh_from_db()
+        self.assertIsNotNone(self.vuln.resolved_at)
+        self.assertEqual(self.deliver.call_count, 2)  # resumo + resolução
+        self.assertIn("resolvida", self.deliver.call_args.args[1].lower())
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 2)  # não repete
+
+    def test_stale_machine_keeps_it_open(self):
+        self.s1.last_report = self.now - _td(days=30)  # deixou de reportar, o programa continua registado
+        self.s1.save()
+        self.run_()
+        self.vuln.refresh_from_db()
+        self.assertIsNone(self.vuln.resolved_at)
+
+    def test_reopens_and_renotifies(self):
+        self.vuln.resolved_at = self.now - _td(days=2)
+        self.vuln.save()
+        self.assertIn("reaberta", " ".join(self.run_()))
+        self.vuln.refresh_from_db()
+        self.assertIsNone(self.vuln.resolved_at)
+        self.assertEqual(self.deliver.call_count, 1)
+
+    def test_cleaned_machine_is_renotified_if_it_returns(self):
+        self.run_()
+        InstalledProgram.objects.create(server=self.s2, name="OpenSSL", version="3.0.2", last_seen=self.now)
+        self.p1.removed_at = self.now
+        self.p1.save()
+        VulnEmailLog.objects.update(at=self.now - _td(hours=25))
+        self.run_()  # s2 é nova; s1 saiu da lista de avisados
+        self.p1.removed_at = None
+        self.p1.save()
+        VulnEmailLog.objects.update(at=self.now - _td(hours=25))
+        self.run_()
+        self.assertEqual(self.deliver.call_count, 3)
+
+    def test_command_runs(self):
+        from django.core.management import call_command
+        from io import StringIO
+        out = StringIO()
+        call_command("send_vulnerability_alerts", "--dry-run", stdout=out)
+        self.assertIn("simulação", out.getvalue())

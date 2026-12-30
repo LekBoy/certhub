@@ -10,7 +10,7 @@
   <tbody class="divide-y divide-slate-100">
   {% for v in items %}
     <tr class="hover:bg-slate-50">
-      <td class="td"><a href="{% url 'servidores:vuln' v.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ v.title }}</a>{% if not v.total %}<div class="text-xs text-emerald-600">Sem computadores afetados</div>{% endif %}</td>
+      <td class="td"><a href="{% url 'servidores:vuln' v.pk %}" class="font-medium text-slate-900 hover:text-brand-600">{{ v.title }}</a>{% if v.resolved_at %}<div class="text-xs text-emerald-600">Resolvida em {{ v.resolved_at|date:"d/m/Y" }}</div>{% elif not v.total %}<div class="text-xs text-emerald-600">Sem computadores afetados</div>{% endif %}</td>
       <td class="td"><span class="{{ v.severity_class }}">{{ v.get_severity_display }}</span></td>
       <td class="td">{{ v.versions_label }}</td>
       <td class="td">{{ v.counts.servers }}</td>

@@ -21,6 +21,19 @@ Linux (cron): `0 8 * * * /opt/infrahub/venv/bin/python /opt/infrahub/manage.py s
 
 Opções do comando: `--dry-run` (mostra o que seria avisado), `--test` (e-mail de teste), `--force` (reenvia).
 
+### Avisos de vulnerabilidades
+
+Segunda tarefa, também diária (usa a mesma configuração de e-mail e só envia para os domínios permitidos):
+
+```powershell
+schtasks /Create /SC DAILY /ST 08:30 /TN "InfraHub - avisos de vulnerabilidades" /RU <conta-de-serviço> `
+  /TR "C:\infrahub\venv\Scripts\python.exe C:\infrahub\manage.py send_vulnerability_alerts"
+```
+
+Regras: envia o resumo quando há computadores afetados que ainda não foram avisados (no máximo um por vulnerabilidade em 20 horas);
+marca a vulnerabilidade como resolvida quando já não há computadores afetados (um computador sem contacto continua a contar) e avisa;
+reabre-a e volta a avisar se voltarem a aparecer. `--dry-run` mostra o que faria, sem enviar nada. Em cada regra, «avisar automaticamente» pode ser desligado.
+
 ## 2. Como enviar para o Outlook (escolha uma)
 
 | Opção | Quando usar | O que pedir ao responsável do Exchange / M365 |

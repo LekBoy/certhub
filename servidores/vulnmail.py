@@ -88,15 +88,49 @@ def send_vulnerability(vuln, user_label: str = "") -> tuple[bool, str, list[str]
                else "Os destinatários ativos não têm domínio permitido.")
         _log(vuln, vuln.title, user_label, [], False, err)
         return False, err, []
-    subject, text, html = build_message(vuln, versions.summary(versions.matches(vuln)),
-                                        NotificationSettings.load().base_url)
+    rows = versions.matches(vuln)
     cfg = NotificationSettings.load()
+    subject, text, html = build_message(vuln, versions.summary(rows), cfg.base_url)
     try:
         notify.deliver(cfg, subject, text, html, recipients)
         ok, err = True, ""
     except notify.SendError as exc:
         ok, err = False, str(exc)
     _log(vuln, vuln.title, user_label, recipients, ok, err)
+    if ok:  # estes computadores já foram avisados: o envio automático só volta a avisar por computadores novos
+        vuln.notified_servers = sorted({p.server_id for p, _ in rows})
+        vuln.save(update_fields=["notified_servers"])
+    return ok, err, recipients
+
+
+def build_resolved_message(vuln, base_url: str = ""):
+    title = " ".join(vuln.title.split())
+    subject = f"[InfraHub] Vulnerabilidade resolvida: {title}"[:200]
+    link = ""
+    if base_url.startswith(("https://", "http://")):
+        link = base_url.rstrip("/") + reverse("servidores:vuln", args=[vuln.pk])
+    text = (f"Vulnerabilidade resolvida: {title}\n\nJá não há computadores afetados "
+            f"({', '.join(vuln.name_list)}; versões afetadas: {vuln.versions_label}).\n"
+            + (f"\nVer no InfraHub (requer início de sessão): {link}\n" if link else "") + "\n— InfraHub")
+    html = (f'<div style="font-family:Segoe UI,Arial,sans-serif;color:#0f172a"><h2 style="font-size:16px">Resolvida: {escape(title)}</h2>'
+            f'<p>Já não há computadores afetados ({escape(", ".join(vuln.name_list))}; versões afetadas: {escape(vuln.versions_label)}).</p>'
+            + (f'<p><a href="{escape(link)}">Ver no InfraHub</a> (requer início de sessão)</p>' if link else "")
+            + '<p style="color:#64748b;font-size:12px">— InfraHub</p></div>')
+    return subject, text, html
+
+
+def send_resolved(vuln) -> tuple[bool, str, list[str]]:
+    recipients, _ = usable_recipients()
+    if not recipients:
+        return False, "Nenhum destinatário ativo com domínio permitido.", []
+    cfg = NotificationSettings.load()
+    subject, text, html = build_resolved_message(vuln, cfg.base_url)
+    try:
+        notify.deliver(cfg, subject, text, html, recipients)
+        ok, err = True, ""
+    except notify.SendError as exc:
+        ok, err = False, str(exc)
+    _log(vuln, f"Resolvida: {vuln.title}", "automático", recipients, ok, err)
     return ok, err, recipients
 
 

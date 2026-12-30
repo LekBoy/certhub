@@ -209,6 +209,10 @@ class Vulnerability(models.Model):
     severity = models.CharField("gravidade", max_length=10, choices=Severity.choices, default=Severity.HIGH)
     reference = models.CharField("referência", max_length=300, blank=True)
     note = models.TextField("nota", blank=True)
+    auto_notify = models.BooleanField("avisar automaticamente", default=True,
+                                      help_text="O comando diário envia o resumo quando há computadores afetados novos.")
+    resolved_at = models.DateTimeField(null=True, blank=True, editable=False)
+    notified_servers = models.JSONField(default=list, blank=True, editable=False)  # computadores já incluídos num aviso
     created_by = models.ForeignKey("auth.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

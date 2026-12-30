@@ -177,14 +177,50 @@ Experimente num servidor com IIS e confirme a regra no IIS Manager (*Failed Requ
 Teste sem reiniciar (como a GPO, mas só o script, não a entrega): tarefa agendada como SISTEMA com `schtasks /create ... /ru SYSTEM`, correr com `/run` e apagar no fim.
 Atenção: se o ficheiro for a versão antiga do script (sem `param(`), o `-Simular` é ignorado e instala-se a sério.
 
-## 9. Desfazer
+## 9. Remover o agente
 
-Retirar a GPO **não desinstala** o agente. O pacote traz o script de desinstalação do fornecedor:
+Retirar a GPO de instalação **não desinstala** o agente. Para remover há o script `Desinstalar-Agente-WMA.ps1`, que corre por outra GPO.
 
+**O que o script faz** (a lógica do `Uninstall-Monitoring-Service.ps1` do fornecedor, mais as esperas e as limpezas que lhe faltam):
+1. Para o serviço `WindowsMonitoringAgent` e **espera até ele parar** (até 30 s). Se não parar, termina o processo.
+2. Apaga o registo do serviço e espera que desapareça.
+3. **Renomeia** a pasta `C:\Program Files\WindowsMonitoringAgent` para `…_removido_AAAAMMDD-HHMMSS` (não apaga: guarda os registos).
+   Sem a pasta original, o instalador e o relatório deixam de ver o agente como instalado.
+4. Apaga a marca do pacote do IIS. O pacote do IIS **não tem desinstalador do fornecedor**, por isso o que ele instalou fica como está.
+5. Confirma no fim que o serviço e a pasta já não existem, e regista tudo em `C:\ProgramData\WMA\instalacao.log`.
+
+**Nunca reinicia o computador.** O serviço só fica «marcado para apagar» se algo o tiver aberto, e isso resolve-se sozinho.
+O script do fornecedor só esperava 1 segundo depois de parar o serviço, e foi daí que veio a ideia de que era preciso reiniciar.
+
+**Teste antes de usar** (num computador de teste, como administrador). Com `-Simular` só escreve no log o que faria:
 ```powershell
-cd <pacote>\WindowsMonitoringAgent
-powershell -ExecutionPolicy Bypass -File .\Uninstall-Monitoring-Service.ps1   # leia-o antes de correr
+powershell -ExecutionPolicy Bypass -File .\Desinstalar-Agente-WMA.ps1 -Simular
+Get-Content C:\ProgramData\WMA\instalacao.log -Tail 10
 ```
-Depois reinicie: o serviço pode ficar «marcado para apagar» até lá. Confirme que `Get-Service WindowsMonitoringAgent` e a pasta
-`C:\Program Files\WindowsMonitoringAgent` já não existem (se o serviço persistir: `sc.exe delete WindowsMonitoringAgent`).
-Sem o ficheiro `WindowsMonitoringAgent_Version.txt`, o script volta a instalar no arranque seguinte.
+
+### A GPO de remoção
+1. Copie o script (assinado) para a pasta NETLOGON, junto ao do instalador.
+2. Crie a GPO `SOC - Agente (Remover)`. **Security Filtering:** só o grupo `GPO-SOC-Agent-Uninstall` (tire `Authenticated Users`; em *Delegation* mantenha `Authenticated Users` com **Read**).
+3. *Computer Configuration → Preferences → Control Panel Settings → Scheduled Tasks → New → Scheduled Task (At least Windows 7)*:
+   - **General:** Action `Replace`, nome `Remover agente SOC`, `NT AUTHORITY\System`, *Run whether user is logged on or not*, *Run with highest privileges*.
+   - **Triggers:** só **At task creation/modification** (corre uma vez, logo que a tarefa chega).
+   - **Actions:** `powershell.exe`, argumentos `-NoProfile -ExecutionPolicy Bypass -File "\\SERVIDOR\netlogon\PASTA\Desinstalar-Agente-WMA.ps1"`.
+   - **Conditions:** nada marcado. **Settings:** *Allow task to be run on demand*, parar ao fim de 1 hora, *Do not start a new instance*.
+   - **Common:** marque **Apply once and do not reapply**, para não voltar a correr em cada refresco.
+4. Ligue a GPO às mesmas OUs da GPO de instalação.
+
+### Para a remoção ficar (muito importante)
+Se o computador continuar no grupo de instalação, a GPO de instalação **volta a instalar o agente**. Duas proteções, use as duas:
+- **Na GPO de instalação**, na tarefa `Instalar agente SOC`: *Common → Item-level targeting → New Item → Security Group → `GPO-SOC-Agent-Uninstall` → Computer in group → Item Options → **Is Not***. Assim, quem está no grupo de remoção deixa de receber a tarefa de instalação.
+- **Ao remover um computador:** tire-o do grupo `…Install-…` e ponha-o em `GPO-SOC-Agent-Uninstall`.
+
+### Passo a passo, por computador
+1. No AD: tirar do grupo de instalação e pôr no grupo de remoção.
+2. Esperar alguns minutos pela replicação entre controladores de domínio.
+3. No computador, sem reiniciar: `klist -lh 0 -li 0x3e7 purge` e `gpupdate /force`.
+4. Ver o log e confirmar: `Get-Service WindowsMonitoringAgent` deve dar erro, e a pasta `…_removido_…` deve existir.
+5. No InfraHub, o computador passa a «Sem agente» no próximo relatório.
+
+### Instalar outra vez
+Tire o computador do grupo de remoção e ponha-o no de instalação. Como a pasta original já não existe, o instalador volta a instalar.
+O guia antigo, de correr à mão o `Uninstall-Monitoring-Service.ps1` e reiniciar, já não é preciso.

@@ -6,7 +6,7 @@ Para continuar o InfraHub sem ajuda de ferramentas externas. Para criar um módu
 
 ```powershell
 python -m venv venv
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\pip install -r requirements-prod.txt
 npm install
 $env:DJANGO_SECRET_KEY = "qualquer-valor-em-desenvolvimento"
 python manage.py migrate

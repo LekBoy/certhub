@@ -1,7 +1,9 @@
 # InfraHub
 
+*English summary for developers: [README.en.md](README.en.md).*
+
 Plataforma de infraestrutura da BCA, feita de **módulos**. Cada módulo tem o seu menu, as suas páginas e as suas permissões.
-Hoje há um módulo, o **CertHub** (certificados: assinatura de código e inventário). Como funcionam o acesso por módulo e
+Há dois módulos: o **CertHub** (certificados: assinatura de código e inventário) e os **Computadores** (agente de monitorização, software instalado e vulnerabilidades). Como funcionam o acesso por módulo e
 como criar novos módulos: [docs/modules.md](docs/modules.md).
 
 - **Plataforma**: login, utilizadores, grupos, módulos (ligar/desligar), auditoria.

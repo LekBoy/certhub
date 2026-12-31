@@ -188,8 +188,9 @@ de forma que, se o fornecedor o alterar, basta trocar o pacote na partilha e atu
 3. Rede de segurança, porque o do fornecedor só espera 1 segundo depois de parar o serviço: **espera** que o serviço pare e desapareça (até 30 s), termina o processo se for preciso, e apaga o registo do serviço se o fornecedor não o fez.
 4. **Renomeia** a pasta `C:\Program Files\WindowsMonitoringAgent` para `…_removido_AAAAMMDD-HHMMSS` (não apaga: guarda os registos).
    Sem a pasta original, o instalador e o relatório deixam de ver o agente como instalado.
-5. Apaga a marca do pacote do IIS. O pacote do IIS **não tem desinstalador do fornecedor**, por isso o que ele instalou fica como está.
-6. Confirma no fim que o serviço e a pasta já não existem, e regista tudo em `C:\ProgramData\WMA\instalacao.log`.
+5. **Servidores com IIS:** remove também o serviço `Windows Monitoring Extended Agent` (o nome tem espaços). Este agente **não tem desinstalador do fornecedor** (a pasta só traz o executável e a configuração), por isso o script faz o mesmo que a rede de segurança acima: espera que o serviço pare, termina o processo se for preciso, apaga o serviço e **renomeia** `C:\Program Files\WindowsMonitoringExtendedAgent` para `…_removido_AAAAMMDD-HHMMSS`. A pasta de dados e registos `C:\ProgramData\WindowsMonitoringExtendedAgent` fica como está. Só corre depois de o agente base ter sido removido com sucesso.
+6. Apaga a marca do pacote do IIS, para um futuro reinstalar voltar a instalar também a parte do IIS.
+7. Confirma no fim que os serviços e as pastas já não existem, e regista tudo em `C:\ProgramData\WMA\instalacao.log`.
 
 **Nunca reinicia o computador.** O serviço só fica «marcado para apagar» se algo o tiver aberto, e isso resolve-se sozinho.
 Se o computador já não tem o agente, o script só regista «nada a remover».
@@ -223,7 +224,7 @@ Se o computador continuar no grupo de instalação, a GPO de instalação **volt
 1. No AD: tirar do grupo de instalação e pôr no grupo de remoção.
 2. Esperar alguns minutos pela replicação entre controladores de domínio.
 3. No computador, sem reiniciar: `klist -lh 0 -li 0x3e7 purge` e `gpupdate /force`.
-4. Ver o log e confirmar: `Get-Service WindowsMonitoringAgent` deve dar erro, e a pasta `…_removido_…` deve existir.
+4. Ver o log e confirmar: `Get-Service WindowsMonitoringAgent` deve dar erro, e a pasta `…_removido_…` deve existir. Num servidor com IIS, `Get-Service "Windows Monitoring Extended Agent"` também deve dar erro.
 5. No InfraHub, o computador passa a «Sem agente» no próximo relatório.
 
 ### Instalar outra vez

@@ -15,8 +15,10 @@
      - espera que o serviço pare e desapareça (o do fornecedor só espera 1 s); se o serviço continuar, termina o processo;
      - RENOMEIA a pasta do agente para «WindowsMonitoringAgent_removido_AAAAMMDD-HHMMSS» (não apaga: guarda os registos), para o
        instalador e o relatório deixarem de ver o agente como instalado;
-     - apaga a marca do pacote do IIS (o pacote do IIS não tem desinstalador do fornecedor: o que ele instalou fica como está).
-  8. Confirma no fim que o serviço e a pasta já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
+  8. Em servidores com o agente do IIS («Windows Monitoring Extended Agent»), remove-o a seguir ao agente base. Este não tem
+     desinstalador do fornecedor: o script para o serviço, apaga-o e RENOMEIA a pasta do programa. A pasta de dados e registos
+     (C:\ProgramData\WindowsMonitoringExtendedAgent) fica como está. Depois apaga a marca do pacote do IIS.
+  9. Confirma no fim que o serviço e a pasta já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
   NUNCA REINICIA O COMPUTADOR (servidores incluídos). Este script não tem nenhum comando de reinício, e recusa correr um pacote que tenha.
   O código de saída 3010 («reinício pendente») conta como sucesso; o reinício fica para quando o administrador decidir.
@@ -45,6 +47,8 @@ $Desinstalador = "Uninstall-Monitoring-Service.ps1"    # nome do desinstalador d
 
 $ServicoAgente = "WindowsMonitoringAgent"
 $PastaAgente   = Join-Path $env:ProgramFiles "WindowsMonitoringAgent"
+$ServicoIIS    = "Windows Monitoring Extended Agent"  # o nome do serviço tem espaços
+$PastaIIS      = Join-Path $env:ProgramFiles "WindowsMonitoringExtendedAgent"
 $EsperaMaxSeg  = 30      # tempo máximo a esperar que o serviço pare e desapareça
 
 # Verificação de reinício: deixar $false. Só passar a $true depois de rever À MÃO os ficheiros apontados no log.
@@ -120,9 +124,13 @@ function Wait-Ate {
     return [bool](& $Condicao)
 }
 
-function Test-ServicoExiste { return [bool](Get-Service -Name $ServicoAgente -ErrorAction SilentlyContinue) }
+function Test-ServicoExiste {
+    param([string]$Nome = $ServicoAgente)
+    return [bool](Get-Service -Name $Nome -ErrorAction SilentlyContinue)
+}
 function Test-ServicoParado {
-    $s = Get-Service -Name $ServicoAgente -ErrorAction SilentlyContinue
+    param([string]$Nome = $ServicoAgente)
+    $s = Get-Service -Name $Nome -ErrorAction SilentlyContinue
     return ((-not $s) -or ($s.Status -eq "Stopped"))
 }
 
@@ -196,48 +204,62 @@ function Invoke-DesinstaladorFornecedor {
     }
 }
 
+function Remove-ServicoWindows {
+    # Espera que o serviço desapareça; se continuar, para-o, termina o processo e apaga o registo do serviço.
+    param([string]$Nome)
+    if (-not (Test-ServicoExiste $Nome)) { return }
+    if (-not (Wait-Ate -Condicao { -not (Test-ServicoExiste $Nome) } -Segundos $EsperaMaxSeg)) {
+        $pidServico = 0
+        $wmi = Get-CimInstance -ClassName Win32_Service -Filter "Name='$Nome'" -ErrorAction SilentlyContinue
+        if ($wmi) { $pidServico = [int]$wmi.ProcessId }
+        if (-not (Test-ServicoParado $Nome)) {
+            Write-Log "[Remoção] O serviço «$Nome» continua a correr: a parar."
+            try { Stop-Service -Name $Nome -Force -ErrorAction Stop } catch { Write-Log "[Remoção] Stop-Service: $($_.Exception.Message)" }
+            if (-not (Wait-Ate -Condicao { Test-ServicoParado $Nome } -Segundos $EsperaMaxSeg) -and $pidServico -gt 0) {
+                Write-Log "[Remoção] O serviço «$Nome» não parou: a terminar o processo $pidServico."
+                Stop-Process -Id $pidServico -Force -ErrorAction SilentlyContinue
+                Wait-Ate -Condicao { Test-ServicoParado $Nome } -Segundos 10 | Out-Null
+            }
+        }
+        if (Test-ServicoExiste $Nome) {
+            & sc.exe delete $Nome | Out-Null
+            Wait-Ate -Condicao { -not (Test-ServicoExiste $Nome) } -Segundos $EsperaMaxSeg | Out-Null
+        }
+    }
+    if (Test-ServicoExiste $Nome) {
+        Write-Log "[Remoção] AVISO: o serviço «$Nome» ficou «marcado para apagar» (algo ainda o tem aberto). Completa-se sozinho quando fechar; não é preciso reiniciar."
+    }
+}
+
+function Rename-PastaRemovida {
+    # Não apaga: renomeia para «<nome>_removido_AAAAMMDD-HHMMSS», para guardar os registos.
+    param([string]$Pasta)
+    if (-not (Test-Path $Pasta)) { return }
+    $novoNome = (Split-Path $Pasta -Leaf) + "_removido_" + (Get-Date).ToString("yyyyMMdd-HHmmss")
+    $feito = $false
+    for ($i = 1; $i -le 5 -and -not $feito; $i++) {
+        try {
+            Rename-Item -Path $Pasta -NewName $novoNome -ErrorAction Stop
+            Write-Log "[Remoção] Pasta renomeada para $novoNome."
+            $feito = $true
+        } catch {
+            Write-Log "[Remoção] Tentativa $i de renomear a pasta falhou: $($_.Exception.Message)"
+            Start-Sleep -Seconds 5
+        }
+    }
+}
+
 function Complete-Remocao {
     # Rede de segurança depois do desinstalador do fornecedor.
-    if (Test-ServicoExiste) {
-        if (-not (Wait-Ate -Condicao { -not (Test-ServicoExiste) } -Segundos $EsperaMaxSeg)) {
-            # O serviço continua: tentar parar, e terminar o processo se for preciso.
-            $pidServico = 0
-            $wmi = Get-CimInstance -ClassName Win32_Service -Filter "Name='$ServicoAgente'" -ErrorAction SilentlyContinue
-            if ($wmi) { $pidServico = [int]$wmi.ProcessId }
-            if (-not (Test-ServicoParado)) {
-                Write-Log "[Remoção] O serviço continua a correr: a parar."
-                try { Stop-Service -Name $ServicoAgente -Force -ErrorAction Stop } catch { Write-Log "[Remoção] Stop-Service: $($_.Exception.Message)" }
-                if (-not (Wait-Ate -Condicao { Test-ServicoParado } -Segundos $EsperaMaxSeg) -and $pidServico -gt 0) {
-                    Write-Log "[Remoção] O serviço não parou: a terminar o processo $pidServico."
-                    Stop-Process -Id $pidServico -Force -ErrorAction SilentlyContinue
-                    Wait-Ate -Condicao { Test-ServicoParado } -Segundos 10 | Out-Null
-                }
-            }
-            if (Test-ServicoExiste) {
-                # O desinstalador não apagou o registo do serviço: fazê-lo aqui.
-                & sc.exe delete $ServicoAgente | Out-Null
-                Wait-Ate -Condicao { -not (Test-ServicoExiste) } -Segundos $EsperaMaxSeg | Out-Null
-            }
-        }
-        if (Test-ServicoExiste) {
-            Write-Log "[Remoção] AVISO: o serviço ficou «marcado para apagar» (algo ainda o tem aberto). Completa-se sozinho quando fechar; não é preciso reiniciar."
-        }
-    }
+    Remove-ServicoWindows $ServicoAgente
+    Rename-PastaRemovida $PastaAgente
+}
 
-    if (Test-Path $PastaAgente) {
-        $novoNome = (Split-Path $PastaAgente -Leaf) + "_removido_" + (Get-Date).ToString("yyyyMMdd-HHmmss")
-        $feito = $false
-        for ($i = 1; $i -le 5 -and -not $feito; $i++) {
-            try {
-                Rename-Item -Path $PastaAgente -NewName $novoNome -ErrorAction Stop
-                Write-Log "[Remoção] Pasta renomeada para $novoNome."
-                $feito = $true
-            } catch {
-                Write-Log "[Remoção] Tentativa $i de renomear a pasta falhou: $($_.Exception.Message)"
-                Start-Sleep -Seconds 5
-            }
-        }
-    }
+function Remove-AgenteIIS {
+    # O agente do IIS não tem desinstalador do fornecedor: serviço e pasta do programa. A pasta de dados fica.
+    Write-Log "[Remoção] A remover o agente do IIS (serviço «$ServicoIIS»)."
+    Remove-ServicoWindows $ServicoIIS
+    Rename-PastaRemovida $PastaIIS
 }
 
 # ----------------------------- Principal -----------------------------
@@ -254,9 +276,11 @@ try {
 
     $temServico = Test-ServicoExiste
     $temPasta   = Test-Path $PastaAgente
-    if (-not $temServico -and -not $temPasta) {
+    $temIIS     = (Test-ServicoExiste $ServicoIIS) -or (Test-Path $PastaIIS)
+    if (-not $temServico -and -not $temPasta -and -not $temIIS) {
         Write-Log "[Remoção] Agente não encontrado (sem serviço e sem pasta). Nada a remover."
-    } else {
+    }
+    if ($temServico -or $temPasta) {
         Write-Log "[Remoção] A remover o agente (serviço: $temServico, pasta: $temPasta)."
         $correu = Invoke-DesinstaladorFornecedor
         if ($correu) {
@@ -266,18 +290,22 @@ try {
             exit 1
         }
     }
+    if ($temIIS) {
+        if ($Simular) { Write-Log "[Remoção] SIMULAÇÃO: removeria o agente do IIS («$ServicoIIS» e a pasta $PastaIIS)." }
+        else { Remove-AgenteIIS }
+    }
 
     # A marca do pacote do IIS sai sempre que o agente já não existe, para um futuro reinstalar voltar a instalar o pacote do IIS.
-    if ((Test-Path $MarcaIIS) -and -not $Simular -and -not (Test-ServicoExiste) -and -not (Test-Path $PastaAgente)) {
+    if ((Test-Path $MarcaIIS) -and -not $Simular -and -not (Test-ServicoExiste) -and -not (Test-Path $PastaAgente) -and -not (Test-ServicoExiste $ServicoIIS) -and -not (Test-Path $PastaIIS)) {
         Remove-Item -Path $MarcaIIS -Force
         Write-Log "[Remoção] Marca do pacote do IIS apagada."
     }
 
     if ($Simular) {
         Write-Log "[Remoção] SIMULAÇÃO terminada. Não foi alterado nada."
-    } elseif ($temServico -or $temPasta) {
-        $servicoOk = -not (Test-ServicoExiste)
-        $pastaOk   = -not (Test-Path $PastaAgente)
+    } elseif ($temServico -or $temPasta -or $temIIS) {
+        $servicoOk = -not (Test-ServicoExiste) -and -not (Test-ServicoExiste $ServicoIIS)
+        $pastaOk   = -not (Test-Path $PastaAgente) -and -not (Test-Path $PastaIIS)
         if ($servicoOk -and $pastaOk) {
             Write-Log "[Remoção] Agente removido. Nenhum reinício foi feito."
         } else {

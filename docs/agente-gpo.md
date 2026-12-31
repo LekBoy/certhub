@@ -219,6 +219,8 @@ Deve ver «SIMULAÇÃO OK» e «sem comandos de reinício no pacote».
 ### Para a remoção ficar (muito importante)
 Se o computador continuar no grupo de instalação, a GPO de instalação **volta a instalar o agente**. Duas proteções, use as duas:
 - **Na GPO de instalação**, na tarefa `Instalar agente SOC`: *Common → Item-level targeting → New Item → Security Group → `GPO-SOC-Agent-Uninstall` → Computer in group → Item Options → **Is Not***. Assim, quem está no grupo de remoção deixa de **receber** a tarefa de instalação. Mas isto **não apaga** uma tarefa que o computador já tenha (confirmado no teste, mesmo com *Remove this item when it is no longer applied*). Por isso o script de remoção **desativa a tarefa `Instalar agente SOC`** no computador (fica desativada, não apagada). Se mudou o nome da tarefa na GPO de instalação, mude também `$TarefaInstalacao` no script de remoção.
+
+**Cuidado com *Apply once* na tarefa de instalação.** Com essa opção marcada, a GPO não recria nem reativa a tarefa num computador que já a recebeu. Como o script de remoção a **desativa**, um computador removido e depois devolvido ao grupo de instalação fica com a tarefa `Disabled` e o agente não reinstala, sem aviso. Se marcar *Apply once*, lembre-se de reativar à mão nesses casos: `Enable-ScheduledTask -TaskName "Instalar agente SOC"`. Sem *Apply once*, a GPO recria a tarefa ativa em cada refresco, e o «Instalar outra vez» funciona sozinho. Na tarefa de **remoção**, deixe *Apply once* desmarcado (ver acima).
 - **Ao remover um computador:** tire-o do grupo `…Install-…` e ponha-o em `GPO-SOC-Agent-Uninstall`.
 
 ### Passo a passo, por computador

@@ -209,15 +209,16 @@ Deve ver «SIMULAÇÃO OK» e «sem comandos de reinício no pacote».
 2. Crie a GPO `SOC - Agente (Remover)`. **Security Filtering:** só o grupo `GPO-SOC-Agent-Uninstall` (tire `Authenticated Users`; em *Delegation* mantenha `Authenticated Users` com **Read**).
 3. *Computer Configuration → Preferences → Control Panel Settings → Scheduled Tasks → New → Scheduled Task (At least Windows 7)*:
    - **General:** Action `Replace`, nome `Remover agente SOC`, `NT AUTHORITY\System`, *Run whether user is logged on or not*, *Run with highest privileges*.
-   - **Triggers:** dois: **At task creation/modification** (corre logo que a tarefa chega) e **Daily** a uma hora calma (repete se na primeira vez a partilha estava inacessível; depois de removido, só regista «nada a remover»).
+   - **Triggers:** **Daily** a uma hora calma (repete se na primeira vez a partilha estava inacessível; depois de removido, só regista «nada a remover»). O gatilho *At task creation/modification* **não correu** quando a tarefa chegou ao computador de teste, por isso não conte com ele: para remover já, corra `Start-ScheduledTask -TaskName "Remover agente SOC"` no computador.
    - **Actions:** `powershell.exe`, argumentos `-NoProfile -ExecutionPolicy Bypass -File "\\SERVIDOR\netlogon\PASTA\Desinstalar-Agente-WMA.ps1"`.
    - **Conditions:** nada marcado. **Settings:** *Allow task to be run on demand*, parar ao fim de 1 hora, *Do not start a new instance*.
-   - **Common:** marque **Apply once and do not reapply**, para a tarefa não ser recriada (e voltar a correr) em cada refresco.
+   - **Common:** deixe **Apply once and do not reapply DESMARCADO**. Com essa opção, o computador aplica a tarefa uma vez e ignora qualquer correção posterior da GPO (ficou provado no teste: a ação corrigida nunca chegou ao computador). Sem ela, a tarefa é recriada em cada refresco, e o script é seguro de correr várias vezes (se não há nada a remover, só regista).
+   - **Ação:** *Program/script* = `powershell.exe` e *Add arguments* = `-NoProfile -ExecutionPolicy Bypass -File "\\…\netlogon\…\Desinstalar-Agente-WMA.ps1"`. Se os argumentos forem escritos no campo do programa, a tarefa falha com o código `0x80070057` e o script nem arranca.
 4. Ligue a GPO às mesmas OUs da GPO de instalação.
 
 ### Para a remoção ficar (muito importante)
 Se o computador continuar no grupo de instalação, a GPO de instalação **volta a instalar o agente**. Duas proteções, use as duas:
-- **Na GPO de instalação**, na tarefa `Instalar agente SOC`: *Common → Item-level targeting → New Item → Security Group → `GPO-SOC-Agent-Uninstall` → Computer in group → Item Options → **Is Not***. Assim, quem está no grupo de remoção deixa de receber a tarefa de instalação.
+- **Na GPO de instalação**, na tarefa `Instalar agente SOC`: *Common → Item-level targeting → New Item → Security Group → `GPO-SOC-Agent-Uninstall` → Computer in group → Item Options → **Is Not***. Assim, quem está no grupo de remoção deixa de **receber** a tarefa de instalação. Mas isto **não apaga** uma tarefa que o computador já tenha (confirmado no teste, mesmo com *Remove this item when it is no longer applied*). Por isso o script de remoção **desativa a tarefa `Instalar agente SOC`** no computador (fica desativada, não apagada). Se mudou o nome da tarefa na GPO de instalação, mude também `$TarefaInstalacao` no script de remoção.
 - **Ao remover um computador:** tire-o do grupo `…Install-…` e ponha-o em `GPO-SOC-Agent-Uninstall`.
 
 ### Passo a passo, por computador

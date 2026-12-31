@@ -18,7 +18,9 @@
   8. Em servidores com o agente do IIS («Windows Monitoring Extended Agent»), remove-o a seguir ao agente base. Este não tem
      desinstalador do fornecedor: o script para o serviço, apaga-o e RENOMEIA a pasta do programa. A pasta de dados e registos
      (C:\ProgramData\WindowsMonitoringExtendedAgent) fica como está. Depois apaga a marca do pacote do IIS.
-  9. Confirma no fim que os serviços e as pastas já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
+  9. Desativa neste computador a tarefa agendada de instalação («Instalar agente SOC»). A GPO de instalação não apaga uma tarefa que já
+     criou, e ela reinstalaria o agente no gatilho seguinte. A tarefa fica desativada, não apagada.
+ 10. Confirma no fim que os serviços e as pastas já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
   NUNCA REINICIA O COMPUTADOR (servidores incluídos). Este script não tem nenhum comando de reinício, e recusa correr um pacote que tenha.
   O código de saída 3010 («reinício pendente») conta como sucesso; o reinício fica para quando o administrador decidir.
@@ -49,6 +51,7 @@ $ServicoAgente = "WindowsMonitoringAgent"
 $PastaAgente   = Join-Path $env:ProgramFiles "WindowsMonitoringAgent"
 $ServicoIIS    = "Windows Monitoring Extended Agent"  # o nome do serviço tem espaços
 $PastaIIS      = Join-Path $env:ProgramFiles "WindowsMonitoringExtendedAgent"
+$TarefaInstalacao = "Instalar agente SOC"            # tarefa criada pela GPO de instalação; é desativada neste computador
 $EsperaMaxSeg  = 30      # tempo máximo a esperar que o serviço pare e desapareça
 
 # Verificação de reinício: deixar $false. Só passar a $true depois de rever À MÃO os ficheiros apontados no log.
@@ -249,6 +252,23 @@ function Rename-PastaRemovida {
     }
 }
 
+function Disable-TarefaInstalacao {
+    # A GPO de instalação não apaga a tarefa que já criou: sem isto ela reinstalaria o agente no gatilho seguinte.
+    param([switch]$SoSimular)
+    $tarefa = Get-ScheduledTask -TaskName $TarefaInstalacao -ErrorAction SilentlyContinue
+    if (-not $tarefa -or $tarefa.State -eq "Disabled") { return }
+    if ($SoSimular) {
+        Write-Log "[Remoção] SIMULAÇÃO: desativaria a tarefa «$TarefaInstalacao»."
+        return
+    }
+    try {
+        Disable-ScheduledTask -TaskName $TarefaInstalacao -ErrorAction Stop | Out-Null
+        Write-Log "[Remoção] Tarefa «$TarefaInstalacao» desativada, para não reinstalar o agente."
+    } catch {
+        Write-Log "[Remoção] AVISO: não foi possível desativar a tarefa «$TarefaInstalacao»: $($_.Exception.Message)"
+    }
+}
+
 function Complete-Remocao {
     # Rede de segurança depois do desinstalador do fornecedor.
     Remove-ServicoWindows $ServicoAgente
@@ -273,6 +293,7 @@ $mutex = New-Object System.Threading.Mutex($false, "Global\WMA_Instalacao")
 if (-not $mutex.WaitOne(0)) { exit 0 }
 try {
     Protect-Folder $Base
+    Disable-TarefaInstalacao -SoSimular:$Simular
 
     $temServico = Test-ServicoExiste
     $temPasta   = Test-Path $PastaAgente

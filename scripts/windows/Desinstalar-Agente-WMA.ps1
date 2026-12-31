@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-  Remove o agente de monitorização do SOC (Windows Monitoring Agent) deste computador, correndo o desinstalador DO FORNECEDOR.
+  Remove o agente de monitorização do SOC deste computador: o Windows Monitoring Agent (com o desinstalador DO FORNECEDOR) e, nos servidores com IIS, o Windows Monitoring Extended Agent.
   Pensado para correr por GPO, como SISTEMA, em cada computador do grupo de remoção.
 
 .DESCRIPTION
   1. Só corre com privilégios de administrador (por GPO corre como SISTEMA).
-  2. Se o agente não está instalado (sem serviço e sem pasta), só limpa as marcas e termina.
+  2. Se nenhum dos agentes está instalado (sem serviços e sem pastas), só limpa as marcas e termina.
   3. Copia o pacote .zip da partilha (o mesmo do instalador) para uma pasta local só de administradores.
   4. CONFIRMA O HASH SHA-256 do pacote. Se não coincidir, não corre nada.
   5. Extrai o pacote (com proteção contra caminhos maliciosos no zip) e procura nele comandos de reinício. Se houver, NÃO corre.
@@ -14,11 +14,11 @@
   7. Depois do fornecedor, rede de segurança deste script:
      - espera que o serviço pare e desapareça (o do fornecedor só espera 1 s); se o serviço continuar, termina o processo;
      - RENOMEIA a pasta do agente para «WindowsMonitoringAgent_removido_AAAAMMDD-HHMMSS» (não apaga: guarda os registos), para o
-       instalador e o relatório deixarem de ver o agente como instalado;
+       instalador e o relatório deixarem de ver o agente como instalado.
   8. Em servidores com o agente do IIS («Windows Monitoring Extended Agent»), remove-o a seguir ao agente base. Este não tem
      desinstalador do fornecedor: o script para o serviço, apaga-o e RENOMEIA a pasta do programa. A pasta de dados e registos
      (C:\ProgramData\WindowsMonitoringExtendedAgent) fica como está. Depois apaga a marca do pacote do IIS.
-  9. Confirma no fim que o serviço e a pasta já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
+  9. Confirma no fim que os serviços e as pastas já não existem. Regista tudo em C:\ProgramData\WMA\instalacao.log.
 
   NUNCA REINICIA O COMPUTADOR (servidores incluídos). Este script não tem nenhum comando de reinício, e recusa correr um pacote que tenha.
   O código de saída 3010 («reinício pendente») conta como sucesso; o reinício fica para quando o administrador decidir.

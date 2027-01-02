@@ -97,7 +97,13 @@
   </div>
 </dialog>
 
-<script>
+<script nonce="{{ csp_nonce }}">
+  // botões «Copiar»: data-copy="<id do elemento com o texto>" (sem onclick, por causa da CSP)
+  document.addEventListener("click", ev => {
+    const btn = ev.target.closest("[data-copy]");
+    if (!btn) return;
+    navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).textContent).then(() => { btn.textContent = "Copiado"; });
+  });
   const dlg = document.getElementById("confirm");
   document.addEventListener("submit", ev => {
     const form = ev.target, msg = form.dataset.confirm;

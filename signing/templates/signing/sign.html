@@ -37,7 +37,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   const form = document.getElementById("form"), file = document.getElementById("file"), drop = document.getElementById("drop");
   const err = document.getElementById("error"), ok = document.getElementById("ok");
   const btn = document.getElementById("submit"), spin = document.getElementById("spin"), label = document.getElementById("label");

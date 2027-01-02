@@ -26,7 +26,7 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   (function () {
     const input = document.getElementById("mod-filter");
     if (!input) return;

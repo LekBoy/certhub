@@ -129,7 +129,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ csp_nonce }}">
   const method = document.getElementById("id_method");
   const sections = document.querySelectorAll("[data-methods]");
   const sync = () => sections.forEach(s => s.classList.toggle("hidden", !s.dataset.methods.split(" ").includes(method.value)));

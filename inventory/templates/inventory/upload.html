@@ -45,7 +45,7 @@
   </section>
   <div class="flex justify-end gap-3"><a href="{% url 'inventory:list' %}" class="btn-secondary">Cancelar</a><button class="btn-primary">Carregar e ler certificados</button></div>
 </form>
-<script>
+<script nonce="{{ csp_nonce }}">
   const rowsEl = document.getElementById("rows");
   const clearRow = row => { row.querySelectorAll("input").forEach(i => i.value = ""); row.querySelectorAll("select").forEach(s => s.value = "");
     row.querySelectorAll("p").forEach(p => p.remove()); row.classList.remove("border-red-300", "bg-red-50/40"); row.classList.add("border-slate-200"); };

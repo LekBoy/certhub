@@ -124,3 +124,14 @@ Usa o `pip-audit` num ambiente à parte e só lê o ambiente do InfraHub. Corra-
 sempre que houver notícia de uma falha grave numa biblioteca. Ao escrever isto, o `pip-audit` sobre o `requirements-prod.txt`
 não encontrou vulnerabilidades conhecidas.
 **Ainda por fazer (decisão sua):** cabeçalhos de segurança (CSP, etc.).
+
+## 7. Cabeçalhos do navegador (CSP, HSTS e outros)
+
+- **Content-Security-Policy** (`portal/csp.py`): o navegador só executa JavaScript do próprio site ou de `<script nonce="{{ csp_nonce }}">`
+  (o nonce muda a cada pedido). Um script injetado (XSS) não o tem e é bloqueado. Regras: sem `onclick=` nos modelos (usar `data-*` e o
+  script da `base.html`); todo o `<script>` inline leva `nonce="{{ csp_nonce }}"`. O Django admin fica fora (tem scripts próprios; só
+  existe ligado em emergência). Se algo deixar de funcionar, `INFRAHUB_CSP_REPORT_ONLY=1` só regista no navegador (F12 → Consola).
+- **HSTS**: 1 ano (`DJANGO_HSTS_SECONDS`, por defeito 31536000) quando `DJANGO_BEHIND_HTTPS=1`. Sem `includeSubDomains` nem preload.
+  Depois de ativo, o navegador recusa HTTP neste endereço durante esse tempo: certifique-se de que o certificado HTTPS é renovado a tempo.
+- **Referrer-Policy** `same-origin`, **Permissions-Policy** (câmara, microfone, localização… desligados), `X-Content-Type-Options: nosniff`.
+

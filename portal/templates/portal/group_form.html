@@ -32,9 +32,9 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'js/dual-list.js' %}"></script>
+<script src="{% static 'js/dual-list.js' %}" nonce="{{ csp_nonce }}"></script>
 {% if group %}
-<script>
+<script nonce="{{ csp_nonce }}">
   // O botão «Apagar» está dentro do formulário principal: pede confirmação antes de enviar
   document.querySelector("[data-confirm-btn]").addEventListener("click", ev => {
     if (!window.confirm("Apagar o grupo «{{ group.name|escapejs }}»? Os membros perdem as permissões deste grupo.")) ev.preventDefault();

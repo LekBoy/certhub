@@ -796,3 +796,28 @@ class AutoAlertTests(TestCase):
         out = StringIO()
         call_command("send_vulnerability_alerts", "--dry-run", stdout=out)
         self.assertIn("simulação", out.getvalue())
+
+
+class RejectedReportsBannerTests(TestCase):
+    def setUp(self):
+        AuditEvent.objects.create(action="server_report_rejected", target="pc01", module="servidores",
+                                  detail="IP 10.9.9.9 diferente do esperado (10.0.0.5)")
+
+    def test_manager_sees_rejected_reports(self):
+        self.client.force_login(make_user("m", "access_servidores", "view_server", "manage_servers"))
+        r = self.client.get("/servidores/")
+        self.assertContains(r, "foram recusados")
+        self.assertContains(r, "pc01")
+
+    def test_viewer_without_manage_does_not(self):
+        self.client.force_login(make_user("v2", "access_servidores", "view_server"))
+        self.assertNotContains(self.client.get("/servidores/"), "foram recusados")
+
+    def test_old_events_are_ignored(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        AuditEvent.objects.update(created_at=timezone.now() - timedelta(days=10))
+        self.client.force_login(make_user("m2", "access_servidores", "view_server", "manage_servers"))
+        self.assertNotContains(self.client.get("/servidores/"), "foram recusados")

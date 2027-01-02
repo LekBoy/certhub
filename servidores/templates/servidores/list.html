@@ -3,6 +3,13 @@
 {% block heading %}Computadores{% endblock %}
 {% block actions %}{% if perms.servidores.manage_servers %}<div class="flex gap-2"><a href="{% url 'servidores:import' %}" class="btn-secondary">Importar lista</a><a href="{% url 'servidores:add' %}" class="btn-primary">Adicionar servidor</a></div>{% endif %}{% endblock %}
 {% block content %}
+{% if n_rejected %}
+<div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+  <p class="font-medium">{{ n_rejected }} computador(es) tentaram reportar e foram recusados nos últimos {{ stale_days }} dias.</p>
+  <ul class="mt-2 list-disc pl-5">{% for e in rejected %}<li><span class="font-mono">{{ e.target }}</span> — {{ e.detail }}</li>{% endfor %}</ul>
+  <p class="mt-2 text-xs">Normalmente é um IP que mudou (atualize o «IP esperado» do computador) ou um nome que não está na lista.</p>
+</div>
+{% endif %}
 <dl class="grid grid-cols-2 gap-4 lg:grid-cols-6">
   {% for code, label, n, color in cards %}
   <a href="{% url 'servidores:list' %}{% if code %}?status={{ code }}{% endif %}" class="card p-5 {% if filters.status == code %}ring-2 ring-brand-500{% endif %}"><dt class="stat-label">{{ label }}</dt><dd class="stat-value {{ color }}">{{ n }}</dd></a>

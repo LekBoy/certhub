@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from portal.audit import audit
 from portal.csvutil import csv_response
+from portal.models import AuditEvent
 from portal.pagination import paginate
 from portal.permissions import perm_required
 
@@ -15,6 +16,15 @@ from .. import importer
 from ..forms import ServerForm
 from ..models import InstalledProgram, ProgramChange, Server, KINDS, STATUSES, STALE_DAYS, kind_filter, status_filters
 from ._common import MODULE, VIEW, RECENT_DAYS
+
+
+def rejected_reports(now, limit=10):
+    """Relatórios recusados (nome desconhecido ou IP diferente do esperado) nos últimos dias: um por computador, o mais recente."""
+    events = AuditEvent.objects.filter(action="server_report_rejected", created_at__gte=now - timedelta(days=STALE_DAYS))
+    seen = {}
+    for e in events.order_by("-created_at")[:500]:
+        seen.setdefault(e.target, e)
+    return list(seen.values())[:limit], len(seen)
 
 
 @perm_required(VIEW)
@@ -49,8 +59,9 @@ def server_list(request):
     cards = [("", "Total", counts["total"], "")] + [
         (code, label, counts[code], problem.get(code, "text-red-600" if counts[code] else ""))
         for code, label, _ in STATUSES]
+    rejected, n_rejected = rejected_reports(now) if request.user.has_perm("servidores.manage_servers") else ([], 0)
     return render(request, "servidores/list.html", {
-        "servers": page, "page": page, "keep": keep, "total": counts["total"], "cards": cards, "statuses": STATUSES,
+        "rejected": rejected, "n_rejected": n_rejected, "servers": page, "page": page, "keep": keep, "total": counts["total"], "cards": cards, "statuses": STATUSES,
         "systems": systems, "kinds": KINDS,
         "filters": {"q": q, "status": status, "iis": iis, "os": os_name, "kind": kind}, "stale_days": STALE_DAYS})
 
